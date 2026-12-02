@@ -2,7 +2,12 @@ const BASE = 'https://iusvdyjeimqrgtomojux.supabase.co';
 const KEY = 'sb_publishable_mBm_AmV5TFt4fCoPS8iQng_vR0TXcEe';
 const MEDIA = BASE + '/storage/v1/object/public/ananai-shop/';
 const WA = '996501506506';
-const MIN = 1;
+// Match the count next to the package label, independently of prices and clothing sizes.
+const packageLabel = /(?:^|[^\p{L}\p{N}])в\s+упаковке[\s:—–-]+(?:(?:по|микс)\s+)*([1-9]\d{0,4})(?!\d)(?:\s*шт(?:ук[аи]?)?(?!\p{L})|(?=[ \t]*(?:$|\n|[.,;!?](?!\d)|микс)))/iu;
+function minimumQuantity(row){
+  const label=packageLabel.exec(row.desc)||packageLabel.exec(row.name);
+  return label ? Number(label[1]) : 1;
+}
 const AGE = {56:'0–1 мес',62:'1–3 мес',68:'3–6 мес',74:'6–9 мес',80:'9–12 мес',86:'12–18 мес',92:'18–24 мес'};
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,7 +30,7 @@ function media(path){
   return typeof path==='string' && /^(shop|owner)\/[a-zA-Z0-9_-]+\.(webp|jpg|png)$/.test(path) ? MEDIA+path : '';
 }
 function storeRow(row){
-  const model={...row,img:media(row.img),thumb:media(row.thumb),sizes:Array.isArray(row.sizes)?row.sizes:[],
+  const model={...row,minimum:minimumQuantity(row),img:media(row.img),thumb:media(row.thumb),sizes:Array.isArray(row.sizes)?row.sizes:[],
     colors:row.colors.map(c=>({...c,hex:/^#[0-9a-f]{6}$/i.test(c.hex)?c.hex:'#cccccc',img:media(c.img)}))};
   models.set(model.id,model);return model;
 }
@@ -157,37 +162,44 @@ async function openHash(){
   if(location.hash.startsWith('#model=')){
     const p=new URLSearchParams(location.hash.slice(1)),id=p.get('model'),rows=await rowsFor([id]);
     if(!rows.length){$('catalogStatus').textContent='Этой модели больше нет в каталоге.';return}
-    const m=storeRow(rows[0]),c=Number(p.get('color'))||0;
-    cur={id,c:m.colors[c]?c:0,q:1,s:null,requestedColor:'Как на фото'};renderM();show(dm)
+    openModel(storeRow(rows[0]), Number(p.get('color'))||0);
   }else if(/^#s\d+$/.test(location.hash)){
     $('category').value=DATA.cats[Number(location.hash.slice(2))]||'';gotoPage(0,true);
   }
 }
 function plural(n){var a=n%10,b=n%100;return n+(a===1&&b!==11?" модель":(a>=2&&a<=4&&(b<12||b>14))?" модели":" моделей")}
 
+function openModel(model,colorIndex=0){
+  cur={id:model.id,c:model.colors[colorIndex]?colorIndex:0,s:null,q:model.minimum,requestedColor:'Как на фото'};
+  renderM();show(dm);
+}
 function card(m){
 var ad=admin?'<div class="adm"><button data-edit="'+esc(m.id)+'">Изменить</button><button data-del="'+esc(m.id)+'">Удалить</button></div>':"";
-return '<div><button class="pc" data-open="'+esc(m.id)+'" aria-label="'+esc(m.name)+'"><img decoding="async" src="'+esc(m.thumb||im(m))+'" alt="'+esc(m.name)+'" loading="lazy"><span class="pm"><span class="pn">'+esc(m.name)+'</span><span class="pa">'+(m.art?esc(m.art):"ОТ "+MIN+" ШТ.")+'</span><span class="pp">'+pr(m)+'</span></span></button>'+ad+'</div>'}
+return '<div><button class="pc" data-open="'+esc(m.id)+'" aria-label="'+esc(m.name)+'"><img decoding="async" src="'+esc(m.thumb||im(m))+'" alt="'+esc(m.name)+'" loading="lazy"><span class="pm"><span class="pn">'+esc(m.name)+'</span><span class="pa">'+(m.art?esc(m.art):"ОТ "+m.minimum+" ШТ.")+'</span><span class="pp">'+pr(m)+'</span></span></button>'+ad+'</div>'}
 
 function renderM(f){var m=byId(cur.id),c=m.colors[cur.c],img=(c&&c.img)||im(m);
 var col=m.colors.length?'<div class="lbl">Цвет: <b>'+esc(c.name)+'</b></div><div class="sw">'+m.colors.map(function(k,j){return '<button class="swb" data-c="'+j+'" aria-label="'+esc(k.name)+'" aria-pressed="'+(j===cur.c)+'" style="background:'+esc(k.hex)+'"></button>'}).join("")+'</div>':
 '<label class="lbl" for="requestedColor">Желаемый цвет (уточним наличие)</label><input id="requestedColor" type="text" list="requestedColors" maxlength="60" placeholder="Выберите или укажите цвет" value="'+esc(cur.requestedColor)+'"><datalist id="requestedColors"><option value="Как на фото"><option value="Белый"><option value="Бежевый"><option value="Молочный"><option value="Розовый"><option value="Голубой"><option value="Серый"><option value="Зелёный"><option value="Чёрный"></datalist>';
 var sz=m.sizes.length?'<div class="lbl">Размер (рост, см)</div><div class="sz">'+m.sizes.map(function(s,j){return '<button class="chip" data-si="'+j+'" aria-pressed="'+(s===cur.s)+'"><b>'+esc(s)+'</b>'+(AGE[s]?'<small>'+AGE[s]+'</small>':"")+'</button>'}).join("")+'</div>':"";
 dm.innerHTML='<button class="x" data-close aria-label="Закрыть">×</button><div class="mgrid"><img class="big" src="'+esc(img)+'" alt="'+esc(m.name)+'"><div class="mbody"><h3>'+esc(m.name)+'</h3>'+(m.art?'<p class="mut" style="margin:0 0 8px">'+esc(m.art)+'</p>':"")+'<p class="mut">'+esc(m.desc)+'</p><p class="pr2">'+(hp(m)?fmt(m.price)+' <span class="mut" style="font-weight:400;font-size:14px">за штуку</span>':'Цена по запросу')+'</p>'+col+sz+
-'<div class="lbl">Количество, шт. (минимум '+MIN+')</div><div class="qty"><button data-q="-1" aria-label="Меньше">−</button><input id="qi" type="number" min="'+MIN+'" inputmode="numeric" value="'+cur.q+'" aria-label="Количество"><button data-q="1" aria-label="Больше">+</button></div><button class="btn add" data-add>Добавить в заказ</button><p class="note" id="note" role="status" aria-live="polite"></p></div></div>';
+'<div class="lbl">Количество, шт. (минимум '+m.minimum+')</div><div class="qty"><button data-q="-1" aria-label="Меньше">−</button><input id="qi" type="number" min="'+m.minimum+'" inputmode="numeric" value="'+cur.q+'" aria-label="Количество"><button data-q="1" aria-label="Больше">+</button></div><button class="btn add" data-add>Добавить в заказ</button><p class="note" id="note" role="status" aria-live="polite"></p></div></div>';
 if(f){var e=dm.querySelector(f);if(e)e.focus()}}
 
 function tot(){var q=0,s=0,u=0;cart.forEach(function(x){var m=byId(x.id);q+=x.q;if(hp(m))s+=x.q*m.price;else u+=x.q});return{q:q,s:s,u:u}}
 function upd(){saveCart();var t=tot();bar.classList.toggle("on",t.q>0);document.body.classList.toggle("hasbar",t.q>0);$("bt").textContent=tt(t)}
 function lineTxt(x){var m=byId(x.id),c=m.colors[x.c];return [c?c.name:(x.requestedColor?"Желаемый цвет: "+x.requestedColor:""),x.s?"размер "+x.s:""].filter(Boolean).join(", ")}
 function renderC(){var t=tot();
-$("cl").innerHTML=cart.length?cart.map(function(x,i){var m=byId(x.id),c=m.colors[x.c];return '<div class="line"><img src="'+esc((c&&c.img)||im(m))+'" alt=""><div><b>'+esc(m.name)+'</b><div class="mut">'+esc(lineTxt(x))+'</div><div class="qty sm"><button data-cq="'+i+'" data-d="-1" aria-label="Меньше">−</button><b>'+x.q+'</b><button data-cq="'+i+'" data-d="1" aria-label="Больше">+</button></div></div><div class="lt">'+(hp(m)?fmt(x.q*m.price):"по запросу")+'<button class="rm" data-rm="'+i+'">Убрать</button></div></div>'}).join(""):'<p class="mut">В заказе пока ничего нет.</p>';
+$("cl").innerHTML=cart.length?cart.map(function(x,i){var m=byId(x.id),c=m.colors[x.c];
+const warning=x.q<m.minimum?'<div class="note err">Минимум '+m.minimum+' шт. Нажмите «+» или уберите товар.</div>':'';
+return '<div class="line"><img src="'+esc((c&&c.img)||im(m))+'" alt=""><div><b>'+esc(m.name)+'</b><div class="mut">'+esc(lineTxt(x))+'</div>'+warning+'<div class="qty sm"><button data-cq="'+i+'" data-d="-1" aria-label="Меньше"'+(m.minimum>1 && x.q<=m.minimum?' disabled':'')+'>−</button><b>'+x.q+'</b><button data-cq="'+i+'" data-d="1" aria-label="Больше">+</button></div></div><div class="lt">'+(hp(m)?fmt(x.q*m.price):"по запросу")+'<button class="rm" data-rm="'+i+'">Убрать</button></div></div>'}).join(""):'<p class="mut">В заказе пока ничего нет.</p>';
 $("ct").textContent=tt(t)}
 function add(){var m=byId(cur.id),n=$("note");
 if(m.sizes.length&&cur.s==null){n.textContent="Сначала выберите размер.";n.className="note err";return}
 var requestedColor=m.colors.length?"":(cur.requestedColor||"").trim();
 if(!m.colors.length&&!requestedColor){n.textContent="Укажите цвет или выберите «Как на фото».";n.className="note err";$("requestedColor").focus();return}
-if(!Number.isSafeInteger(cur.q)||cur.q<1||cur.q>99999){n.textContent="Введите количество от 1 до 99 999.";return}
+if(!Number.isSafeInteger(cur.q)||cur.q<m.minimum||cur.q>99999){
+  n.textContent="Введите количество от "+m.minimum+" до 99 999.";n.className="note err";$("qi").focus();return
+}
 var k=cart.find(function(x){return x.id===cur.id&&x.c===cur.c&&x.s===cur.s&&(x.requestedColor||"")===requestedColor});
 if(k && k.q+cur.q>99999){n.textContent="Слишком большое количество.";return} if(k)k.q+=cur.q;else cart.push({id:cur.id,c:cur.c,colorName:m.colors[cur.c]?.name||"",s:cur.s,q:cur.q,requestedColor:requestedColor});
 upd();n.className="note";n.textContent="Добавлено в заказ: "+cur.q+" шт. Можно выбрать другой цвет или размер."}
@@ -382,6 +394,13 @@ async function verifiedOrder(){
   if(before!==JSON.stringify(cart.map(x=>[x.id,x.q,x.s,x.colorName,byId(x.id)?.version]))){
     $('orderNote').textContent='Каталог изменился. Проверьте заказ и подтвердите ещё раз.';return;
   }
+  for(const line of cart){
+    const model=byId(line.id);
+    if(line.q<model.minimum){
+      $('orderNote').textContent='Для «'+model.name+'» минимальный заказ — '+model.minimum+' шт. Измените количество в корзине.';
+      return;
+    }
+  }
   return orderData();
 }
 $('deliveryForm').onsubmit=async e=>{
@@ -414,13 +433,18 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('button');if(!button)return;const d=button.dataset;
   try{
     if('reopen' in d){$('closedStore').close();window.scrollTo(0,0)}
-    else if('open' in d){cur={id:d.open,c:0,s:null,q:1,requestedColor:'Как на фото'};renderM();show(dm)}
+    else if('open' in d)openModel(byId(d.open));
     else if('close' in d){const dlg=button.closest('dialog');if(dlg!==de||!ed?.saving)dlg.close();}
     else if('c' in d){cur.c=+d.c;renderM('[data-c="'+d.c+'"]')}
     else if('si' in d){cur.s=byId(cur.id).sizes[+d.si];renderM('[data-si="'+d.si+'"]')}
-    else if('q' in d){cur.q=Math.min(99999,Math.max(1,(Number.isFinite(cur.q)?cur.q:1)+Number(d.q)));renderM('[data-q="'+d.q+'"]')}
+    else if('q' in d){cur.q=Math.min(99999,Math.max(byId(cur.id).minimum,(Number.isFinite(cur.q)?cur.q:0)+Number(d.q)));renderM('[data-q="'+d.q+'"]')}
     else if('add' in d)add();
-    else if('cq' in d){cart[+d.cq].q=Math.min(99999,Math.max(1,cart[+d.cq].q+Number(d.d)));upd();renderC()}
+    else if('cq' in d){
+      const line=cart[+d.cq],minimum=byId(line.id).minimum;
+      if(Number(d.d)<0 && line.q<=minimum)return;
+      line.q=Math.min(99999,Math.max(minimum,line.q+Number(d.d)));
+      $('orderNote').textContent='';upd();renderC()
+    }
     else if('rm' in d){cart.splice(+d.rm,1);upd();renderC()}
     else if('cart' in d){renderC();show(dc)}
     else if(admin){
