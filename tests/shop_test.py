@@ -1,100 +1,79 @@
 import asyncio
+import json
 import shutil
-import time
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit, parse_qs
 from playwright.async_api import async_playwright, expect
 
-sites = ['https://ananai.vercel.app/', 'https://elamanmamataliev501-lab.github.io/ananai/']
-empty = 'Тест "пусто", & (0)'
-race = 'Освободившийся раздел'
+SITES = ['https://ananai.vercel.app/', 'https://elamanmamataliev501-lab.github.io/ananai/']
 
 async def check(browser, url):
-    page = await browser.new_page(viewport={'width':390,'height':844})
-    # Confirm the published shop still loads using the public catalog, before testing edits in isolation.
+    ctx = await browser.new_context(viewport={'width': 390, 'height': 844})
+    page = await ctx.new_page()
+    page.set_default_timeout(40000)
+    errors = []
+    page.on('pageerror', lambda err: errors.append(str(err)))
     await page.goto(url, wait_until='domcontentloaded')
-    await expect(page.locator('#toc a').first).to_be_visible(timeout=40000)
-    assert await page.get_by_role('button', name='Удалить раздел', exact=False).count() == 0
-    first=await page.locator('#toc a span').first.inner_text()
-    base='https://iusvdyjeimqrgtomojux.supabase.co/rest/v1/ananai_categories'
-    lookup=await page.request.get(base, params={'select':'name','name':'eq.'+first}, headers={'apikey':'sb_publishable_mBm_AmV5TFt4fCoPS8iQng_vR0TXcEe'})
-    assert lookup.ok and (await lookup.json())==[{'name':first}]
-    sections = [{'name':'С товарами','total':3}, {'name':empty,'total':0}, {'name':race,'total':0}]
-    deletions = []
-    revision = 1
-    async def api(route):
-        nonlocal revision
-        req = route.request
-        u = urlsplit(req.url)
-        cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET, POST, DELETE, OPTIONS'}
-        if req.method=='OPTIONS':
-            return await route.fulfill(status=204, headers=cors)
-        status=200
-        if u.path.endswith('/token'):
-            body={'user':{'id':'sample-user'},'expires_at':int(time.time())+3600,'access_token':'fixture'}
-        elif u.path.endswith('/admins'):
-            body=[{'user_id':'sample-user'}]
-        elif u.path.endswith('/ananai_revision'):
-            body=[{'revision':revision}]
-        elif u.path.endswith('/ananai_settings'):
-            body=[{'version':1,'texts':[]}]
-        elif u.path.endswith('/ananai_sections'):
-            body=[{**s,'position':n} for n,s in enumerate(sections)]
-        elif u.path.endswith('/ananai_categories') and req.method=='DELETE':
-            assert req.headers['authorization']=='Bearer fixture'
-            name=parse_qs(u.query)['name'][0]
-            assert name.startswith('eq.')
-            exact=name[3:]
-            deletions.append(exact)
-            if exact==race:
-                sections[-1]['total']=1
-                body={'code':'23503','message':'Referenced by products'}
-                status=409
-            else:
-                assert exact==empty
-                sections[:]=[s for s in sections if s['name']!=exact]
-                body=[{'name':exact}]
-            revision+=1
-        else:
-            body=[]
-        await route.fulfill(status=status,json=body,headers=cors)
-    await page.route('https://iusvdyjeimqrgtomojux.supabase.co/**',api)
-    await page.goto(url+'#admin',wait_until='domcontentloaded')
+    await page.locator('#catalogSearch').fill('Майка Супрем с принтом')
+    await page.locator('[data-open="p0"]').click()
+    qty = page.locator('#qi')
+    await expect(qty).to_have_value('5')
+    await expect(qty).to_have_attribute('min', '5')
+    await page.locator('[data-q="-1"]').click()
+    await expect(qty).to_have_value('5')
+    await page.locator('[data-si]').first.click()
+    await qty.fill('4')
+    await page.locator('[data-add]').click()
+    await expect(page.locator('#note')).to_contain_text('от 5')
+    await qty.fill('5')
+    await page.locator('[data-q="1"]').click()
+    await expect(qty).to_have_value('6')
+    await page.locator('[data-add]').click()
+    await page.locator('#dm [data-close]').click()
+    await page.locator('[data-cart]').click()
+    minus=page.locator('[data-cq][data-d="-1"]')
+    await minus.click()
+    await expect(minus).to_be_disabled()
+    await expect(page.locator('#ct')).to_contain_text('5 шт.')
+    await expect(page.locator('#ct')).to_contain_text('425')
+    # This browser's saved cart represents an order made before package minimums existed.
+    await page.evaluate("""() => {
+      const k='ananai_catalog_cart_v2',lines=JSON.parse(localStorage.getItem(k));
+      lines[0].q=1;localStorage.setItem(k,JSON.stringify(lines));
+    }""")
     await page.reload(wait_until='domcontentloaded')
-    await page.locator('#email').fill('owner@example.invalid')
-    await page.locator('#pass').fill('fixture')
-    await page.locator('#loginForm button').click()
-    delete=page.get_by_role('button',name=f'Удалить раздел «{empty}»',exact=True)
-    await expect(delete).to_be_visible()
-    await expect(page.locator('[data-remove-section]')).to_have_count(2)
-    await page.locator('#toc a').filter(has_text=empty).click()
-    await expect(page.locator('#category')).to_have_value(empty)
-    async def cancel(dialog):
-        assert empty in dialog.message
-        await dialog.dismiss()
-    page.once('dialog',cancel)
-    await delete.click()
-    assert not deletions
-    async def confirm(dialog):
-        await dialog.accept()
-    page.once('dialog',confirm)
-    await delete.click()
-    await expect(page.locator('#toc a').filter(has_text=empty)).to_have_count(0)
-    await expect(page.locator('#category')).to_have_value('')
-    assert urlsplit(page.url).fragment=='toc'
-    assert deletions==[empty]
-    race_button=page.get_by_role('button',name=f'Удалить раздел «{race}»',exact=True)
-    page.once('dialog',confirm)
-    await race_button.click()
-    await expect(page.locator('#abn')).to_contain_text('уже есть товары')
-    await expect(race_button).to_have_count(0)
-    await expect(page.locator('#toc a').filter(has_text=race)).to_contain_text('1 модель')
-    print('PASS mobile live shop and isolated owner controls: guest visibility, cancel, confirmed empty removal, selection reset, occupied protection:',url,flush=True)
-    await page.close()
+    await page.locator('[data-cart]').click()
+    await expect(page.locator('#cl .note')).to_contain_text('Минимум 5')
+    await page.locator('#cn').fill('Проверка магазина')
+    await page.locator('#phone').fill('+996000000000')
+    await page.locator('#city').fill('Бишкек')
+    await page.locator('#method').select_option('Самовывоз')
+    messages=[]
+    async def whatsapp(route):
+        messages.append(parse_qs(urlsplit(route.request.url).query)['text'][0])
+        await route.fulfill(status=200, body='Captured without sending')
+    await page.route('https://wa.me/**',whatsapp)
+    await page.locator('#deliveryForm button[type=submit]').click()
+    await expect(page.locator('#orderNote')).to_contain_text('минимальный заказ — 5 шт.')
+    assert not messages
+    await page.locator('[data-cq][data-d="1"]').click()
+    await expect(page.locator('#ct')).to_contain_text('5 шт.')
+    await page.locator('#deliveryForm button[type=submit]').click()
+    await page.wait_for_url('https://wa.me/**')
+    assert len(messages)==1 and '5 шт.' in messages[0] and '425' in messages[0]
+    for product,minimum in [('q0401',6),('q1911',2),('p37',3),('p82504b30-7aba-458a-bb39-d1ddd7e11a0d',4),('p686af346-80ae-42ba-8e9d-108e34aa1110',10),('pmwux3mml',1),('q3010',1),('p36',1),('p13',1)]:
+        await page.goto(url+'#model='+product,wait_until='domcontentloaded')
+        await expect(page.locator('#dm[open]')).to_be_visible()
+        await expect(qty).to_have_attribute('min',str(minimum))
+        await expect(qty).to_have_value(str(minimum))
+        await page.locator('#dm [data-close]').click()
+    assert not errors, errors
+    print('PASS',url,'package defaults 2/3/4/5/6/10, unmarked and unspecified products, manual quantity, single-unit increments, cart, checkout and WhatsApp handoff',flush=True)
+    await ctx.close()
 
 async def main():
-    async with async_playwright() as p:
-        browser=await p.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
-        await asyncio.gather(*(check(browser,url) for url in sites))
+    async with async_playwright() as playwright:
+        browser = await playwright.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+        await asyncio.gather(*(check(browser, url) for url in SITES))
         await browser.close()
 
 asyncio.run(main())
