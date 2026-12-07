@@ -138,7 +138,7 @@ async def check(browser, url):
 
 async def check_window(browser, url, width, motion):
     ctx = await browser.new_context(viewport={'width': width, 'height': 844},
-                                    reduced_motion=motion, is_mobile=width < 680)
+                                    reduced_motion=motion, is_mobile=width < 680, has_touch=width < 680)
     page = await ctx.new_page()
     try:
         media_requests = []
@@ -220,8 +220,41 @@ async def check_window(browser, url, width, motion):
             await expect(canvas).to_be_visible()
         await page.get_by_role('link', name='Открыть каталог', exact=True).click()
         await page.wait_for_url('**/#toc')
-        await expect(page.locator('#toc a').first).to_be_visible()
+        contents = page.get_by_role('navigation', name='Содержание')
+        link = contents.get_by_role('link').first
+        await expect(link).to_be_visible()
         await page.locator('#secs .pc').first.wait_for()
+        name = await link.locator('span').inner_text()
+        background = await contents.evaluate('el => getComputedStyle(el).backgroundImage')
+        assert all('contents-' + image + '.webp' in background for image in ['bodysuit','teddy','booties-rattle','linen'])
+        assert await contents.evaluate('el => el.getBoundingClientRect().right <= innerWidth + 1')
+        columns = await page.locator('.cards').first.evaluate('el => getComputedStyle(el).gridTemplateColumns')
+        await page.evaluate("""() => document.addEventListener('click', event => {
+            const link = event.target.closest('#toc a');
+            if (link) window.tapFrames = link.getAnimations().map(a => ({
+                frames: a.effect.getKeyframes().map(f => f.transform),
+                duration: a.effect.getTiming().duration
+            }));
+        })""")
+        if width < 680:
+            await link.tap()
+        else:
+            await link.press('Enter')
+        await page.wait_for_url('**/#s0')
+        await expect(page.locator('#category')).to_have_value(name)
+        await expect(page.locator('#secs .sh h2')).to_have_count(1)
+        await expect(page.locator('#secs .sh h2')).to_have_text(name)
+        await expect(page.locator('dialog[open]')).to_have_count(0)
+        frames = await page.evaluate('window.tapFrames')
+        if motion == 'reduce':
+            assert frames == []
+        else:
+            assert len(frames) == 1 and 0 < frames[0]['duration'] <= 250
+            scales = [float(re.fullmatch(r'scale\(([.0-9]+)\)', frame).group(1)) for frame in frames[0]['frames']]
+            assert scales[0] == scales[-1] == 1 and 1 < max(scales) <= 1.04
+        await expect(link).to_have_css('transform','none')
+        await expect(page.locator('.cards').first).to_have_css('grid-template-columns',columns)
+        print(f'PASS illustrated contents, section tap and unchanged product grid {width}px {motion}: {url}', flush=True)
         assert 'nursery-flight.webp' in await page.locator('#secs').evaluate("e=>getComputedStyle(e).backgroundImage")
         await page.locator('.pc').first.click()
         await expect(page.locator('#dm')).to_be_visible()
