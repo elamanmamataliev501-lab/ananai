@@ -167,6 +167,7 @@ async def check_window(browser, url, width, motion):
         await page.get_by_role('link', name='Открыть каталог', exact=True).click()
         await page.wait_for_url('**/#toc')
         await expect(page.locator('#toc a').first).to_be_visible()
+        await page.locator('#secs .pc').first.wait_for()
         assert 'nursery-flight.webp' in await page.locator('#secs').evaluate("e=>getComputedStyle(e).backgroundImage")
         await page.locator('.pc').first.click()
         await expect(page.locator('#dm')).to_be_visible()
