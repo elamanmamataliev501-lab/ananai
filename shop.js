@@ -19,6 +19,39 @@ const PH = new URL('./assets/placeholder.svg', document.baseURI).href;
 const im = m => m.img || PH;
 const dm=$('dm'), dc=$('dc'), de=$('de'), bar=$('bar');
 const show = dialog => { if (!dialog.open) dialog.showModal(); };
+function setupShopWindow() {
+  const display = document.querySelector('.shop-window');
+  if (!display || !('IntersectionObserver' in window)) return;
+
+  const button = display.querySelector('.window-motion');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let visible = false;
+  let paused = false;
+
+  function updateMotion() {
+    button.hidden = reduced.matches;
+    display.classList.toggle('is-moving', visible && !paused && !reduced.matches && !document.hidden);
+  }
+
+  button.addEventListener('click', () => {
+    paused = !paused;
+    button.setAttribute('aria-pressed', String(paused));
+    button.title = paused ? 'Продолжить анимацию' : 'Приостановить анимацию';
+    updateMotion();
+  });
+
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    updateMotion();
+  });
+  observer.observe(display);
+  document.addEventListener('visibilitychange', updateMotion);
+  if (reduced.addEventListener) reduced.addEventListener('change', updateMotion);
+  else reduced.addListener(updateMotion);
+  updateMotion();
+}
+setupShopWindow();
+
 const STORE='ananai_catalog_cart_v2', DATA={cats:[],texts:[]};
 const models=new Map(), byId=id=>models.get(id);
 let cur={}, cart=[], ed=null, admin=false, session=null, refreshing=null;
