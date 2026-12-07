@@ -163,9 +163,11 @@ async def check_window(browser, url, width, motion):
             await expect(scene).to_have_attribute('data-scene', 'entrance', timeout=25000)
             await toggle.click()
             await expect(scene.locator('.window-traveller')).to_have_css('animation-play-state','paused')
+            await garment.evaluate("async e => { await Promise.all(e.getAnimations().map(a => a.ready)); await new Promise(requestAnimationFrame); }")
             frame, angle = await pixels(), await pose()
             await page.wait_for_timeout(250)
-            assert frame == await pixels() and angle == await pose()
+            assert frame == await pixels(), f'Teddy continued during pause on {url} at {width}px'
+            assert angle == await pose(), f'Garment continued during pause on {url} at {width}px'
             await toggle.click()
             await expect(garment).to_have_css('animation-play-state','running')
             await expect(scene).to_have_attribute('data-scene','idle',timeout=16000)
@@ -175,9 +177,13 @@ async def check_window(browser, url, width, motion):
             await page.wait_for_timeout(550)
             assert frame != await pixels() and angle != await pose()
             await toggle.click()
+            await expect(toggle).to_have_attribute('aria-pressed','true')
+            await expect(garment).to_have_css('animation-play-state','paused')
+            await garment.evaluate("async e => { await Promise.all(e.getAnimations().map(a => a.ready)); await new Promise(requestAnimationFrame); }")
             frame, angle = await pixels(), await pose()
             await page.wait_for_timeout(330)
-            assert frame == await pixels() and angle == await pose()
+            assert frame == await pixels(), f'Teddy continued during pause on {url} at {width}px'
+            assert angle == await pose(), f'Garment continued during pause on {url} at {width}px'
             await toggle.click()
             await page.locator('#toc').evaluate("el=>el.scrollIntoView({behavior:'instant'})")
             await expect(garment).to_have_css('animation-play-state','paused')
