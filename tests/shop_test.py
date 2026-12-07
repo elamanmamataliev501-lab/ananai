@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 import re
-import urllib.request
+
 import shutil
 from urllib.parse import urlsplit, parse_qs
 from playwright.async_api import async_playwright, expect
@@ -98,28 +98,33 @@ async def check(browser, url):
     assert not messages and len(submissions)==1 and page.url.startswith(url)
     await page.get_by_text('Продолжить покупки',exact=True).click()
     await expect(page.locator('#bar')).not_to_have_class('on')
-    if live:
-        def get_json(address, headers):
-            with urllib.request.urlopen(urllib.request.Request(address,headers=headers),timeout=15) as response:
-                return json.load(response)
-        oidc = get_json(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=ananai-qa',
-                        {'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})['value']
-        credentials = get_json('https://iusvdyjeimqrgtomojux.supabase.co/functions/v1/ananai-qa-session',
-                               {'Authorization':'Bearer '+oidc})
-        await page.get_by_text('Для владельца',exact=True).click()
-        await page.locator('#email').fill(credentials['email'])
-        await page.locator('#pass').fill(credentials['password'])
-        await page.locator('#loginForm button').click()
-        await page.locator('#ownerOrders').click()
-        entry = page.locator('#ownerOrdersList details[data-order="' + str(number[0]) + '"]')
-        await entry.locator('summary').click()
-        await expect(entry).to_contain_text('Проверка магазина')
-        await expect(entry).to_contain_text('425')
-        await expect(entry).to_contain_text('Майка Супрем с принтом')
-        assert await entry.locator('img').count()==1
-        await page.locator('#ordersDialog [data-close]').click()
-        await page.locator('[data-exit]').click()
-        print('PASS real owner inbox, persisted order, variants, retry and photo',flush=True)
+    # Exercise the inbox UI with an isolated browser session. Database owner/guest access
+    # is tested separately under the actual database roles, without exposing owner credentials to CI.
+    await page.route('**/auth/v1/token?grant_type=password', lambda route: route.fulfill(json={
+        'user':{'id':'qa-user'},'access_token':'test-local-only','expires_at':4102444800}))
+    await page.route('**/rest/v1/admins?*',lambda route:route.fulfill(json=[{'user_id':'qa-user'}]))
+    async def inbox(route):
+        assert route.request.headers.get('authorization') == 'Bearer test-local-only'
+        await route.fulfill(json=[{'id':number[0],'created_at':'2026-12-07T00:00:00Z','units':5,'total':425,'unpriced_units':0,
+            'customer':{'name':'Проверка магазина','phone':'+996000000000','city':'Бишкек','method':'Самовывоз'},
+            'items':[{'name':'Майка Супрем с принтом','art':'АРТ-007','color':'Как на фото','size':'62','quantity':5,'price':85,
+                      'image':'shop/5bca484260052a1ae3392c4264b61297d3bede8d5e7d278e5b09a8afcaf95448.jpg'}]}])
+    await page.route('**/rest/v1/ananai_orders?*',inbox)
+    await page.route('**/auth/v1/logout?*',lambda route:route.fulfill(status=204))
+    await page.get_by_text('Для владельца',exact=True).click()
+    await page.locator('#email').fill('qa@example.invalid')
+    await page.locator('#pass').fill('browser-fixture')
+    await page.locator('#loginForm button').click()
+    await page.locator('#ownerOrders').click()
+    entry = page.locator('#ownerOrdersList details[data-order="' + str(number[0]) + '"]')
+    await entry.locator('summary').click()
+    await expect(entry).to_contain_text('Проверка магазина')
+    await expect(entry).to_contain_text('425')
+    await expect(entry).to_contain_text('Майка Супрем с принтом')
+    assert await entry.locator('img').count()==1
+    await page.locator('#ordersDialog [data-close]').click()
+    await page.locator('[data-exit]').click()
+    print('PASS checkout, retry and owner inbox display',flush=True)
     for product,minimum in [('q0401',6),('q1911',2),('p37',3),('p82504b30-7aba-458a-bb39-d1ddd7e11a0d',4),('p686af346-80ae-42ba-8e9d-108e34aa1110',10),('pmwux3mml',1),('q3010',1),('p36',1),('p13',6)]:
         await page.goto(url+'#model='+product,wait_until='domcontentloaded')
         await expect(page.locator('#dm[open]')).to_be_visible()
