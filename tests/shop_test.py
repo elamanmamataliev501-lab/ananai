@@ -70,9 +70,46 @@ async def check(browser, url):
     print('PASS',url,'package defaults 2/3/4/5/6/10, unmarked and unspecified products, manual quantity, single-unit increments, cart, checkout and WhatsApp handoff',flush=True)
     await ctx.close()
 
+
+async def check_window(browser, url, width, motion):
+    ctx = await browser.new_context(viewport={'width': width, 'height': 844},
+                                    reduced_motion=motion, is_mobile=width < 680)
+    page = await ctx.new_page()
+    try:
+        await page.goto(url, wait_until='domcontentloaded')
+        garment = page.locator('.window-garment')
+        toggle = page.locator('.window-motion')
+        await expect(garment).to_be_visible()
+        await page.wait_for_function("""Array.from(document.querySelectorAll('.cover img'))
+            .every(image => image.complete && image.naturalWidth > 0)""")
+        assert await page.evaluate("document.querySelector('.cover').scrollWidth <= innerWidth + 1")
+        if motion == 'reduce':
+            await expect(toggle).to_be_hidden()
+            await expect(garment).to_have_css('animation-name', 'none')
+        else:
+            await expect(garment).to_have_css('animation-play-state', 'running')
+            await page.wait_for_function("document.querySelector('.window-garment').getAnimations()[0]?.currentTime > 180")
+            await toggle.click()
+            await expect(toggle).to_have_attribute('aria-pressed', 'true')
+            await expect(garment).to_have_css('animation-play-state', 'paused')
+            await toggle.click()
+            await expect(garment).to_have_css('animation-play-state', 'running')
+        await page.get_by_role('link', name='Открыть каталог', exact=True).click()
+        await page.wait_for_url('**/#toc')
+        await expect(page.locator('#toc a').first).to_be_visible()
+        if motion != 'reduce':
+            await expect(garment).to_have_css('animation-play-state', 'paused')
+        await page.locator('.pc').first.click()
+        await expect(page.locator('#dm')).to_be_visible()
+        print(f'PASS shop window, catalog and product {width}px {motion}: {url}', flush=True)
+    finally:
+        await ctx.close()
+
 async def main():
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+        for width, motion in [(390, 'no-preference'), (320, 'reduce'), (1366, 'no-preference')]:
+            await asyncio.gather(*(check_window(browser, url, width, motion) for url in SITES))
         await asyncio.gather(*(check(browser, url) for url in SITES))
         await browser.close()
 
