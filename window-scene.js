@@ -1,6 +1,6 @@
 // The two transparent frame grids share one camera position and ground line.
-const entrance = { file: 'teddy-entrance.webp', frames: 64, columns: 8, fps: 12 };
-const idle = { file: 'teddy-idle.webp', frames: 50, columns: 8, fps: 12 };
+const entrance = { file: 'teddy-hf-entrance.webp', frames: 64, columns: 8, fps: 12 };
+const idle = { file: 'teddy-hf-idle.webp', frames: 50, columns: 8, fps: 12 };
 const walkSeconds = 3.5;
 
 function animateWindow(scene) {
@@ -10,7 +10,7 @@ function animateWindow(scene) {
   const poster = scene.querySelector('.window-bear');
   const toggle = scene.querySelector('.window-motion');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const visitKey = 'ananai_teddy_entrance_v2';
+  const visitKey = 'ananai_teddy_entrance_v3';
   let entered = false;
   let paused = false;
   try {
