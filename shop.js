@@ -79,7 +79,7 @@ async function render(){
   $('prev').disabled=page===0;$('next').disabled=rows.length<=24;
 }
 function renderSectionList(){
-  $('toc').innerHTML=sections.map((c,i)=>{
+  $('sectionList').innerHTML=sections.map((c,i)=>{
     const title=esc(c.name);
     const link='<a href="#s'+i+'" data-section="'+i+'"><b>'+String(i+1).padStart(2,'0')+'</b><span>'+title+'</span><small>'+plural(c.total)+'</small></a>';
     if(!admin || c.total!==0)return '<li>'+link+'</li>';
@@ -558,9 +558,32 @@ for(const id of ['catalogSort','category'])$(id).onchange=()=>gotoPage(0);
 $('clearSearch').onclick=()=>{$('catalogSearch').value='';$('catalogSort').value='default';$('category').value='';gotoPage(0)};
 $('next').onclick=()=>gotoPage(page+1,true);$('prev').onclick=()=>gotoPage(Math.max(0,page-1),true);
 $('siteBack').onclick=()=>{if(document.referrer && history.length>1){history.back()}else{show($('closedStore'))}};
+let sectionPulse;
 document.addEventListener('click',async event=>{
   const section=event.target.closest('[data-section]');
-  if(section){event.preventDefault();history.pushState(null,'',section.hash);await openHash();return}
+  if(section){
+    if(event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+    event.preventDefault();
+    const name=section.querySelector('span').textContent;
+    sectionPulse?.cancel();
+    if(section.animate && matchMedia('(prefers-reduced-motion: no-preference)').matches){
+      const originalUrl=location.href;
+      sectionPulse=section.animate([
+        {transform:'scale(1)'},
+        {transform:'scale(1.022)',offset:0.45},
+        {transform:'scale(1)'}
+      ],{duration:160,easing:'ease-in-out'});
+      try{await sectionPulse.finished}catch{return}
+      sectionPulse=null;
+      if(location.href!==originalUrl)return;
+    }
+    const index=DATA.cats.indexOf(name);
+    if(index<0)return;
+    const hash='#s'+index;
+    if(location.hash!==hash)history.pushState(null,'',hash);
+    await openHash();
+    return;
+  }
   if(event.target.closest('a[href="#admin"]')){event.preventDefault();if(!admin){history.replaceState(null,'','#admin');show($('login'))}else $('ab').scrollIntoView();return}
   if(event.target.matches('dialog')){if(event.target===dc && sendingOrder)return;if(event.target!==de||!ed?.saving)event.target.close();return}
   const button=event.target.closest('button');if(!button)return;const d=button.dataset;
