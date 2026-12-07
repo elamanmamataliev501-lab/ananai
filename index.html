@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ananai</title><meta name="description" content="Ananai — оптовая детская одежда для новорождённых и детей. Производство, ассортимент, размеры и заказ напрямую через WhatsApp."><meta name="theme-color" content="#527f66"><meta property="og:title" content="ananai"><meta property="og:description" content="Мягкая, комфортная одежда для малышей. Оптовый каталог Ananai.">
+<title>ananai</title><meta name="description" content="Ananai — оптовая детская одежда для новорождённых и детей. Производство, ассортимент, размеры и оформление заказа в каталоге."><meta name="theme-color" content="#527f66"><meta property="og:title" content="ananai"><meta property="og:description" content="Мягкая, комфортная одежда для малышей. Оптовый каталог Ananai.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./shop.css?v=8d7cf6c15135"></head><body><button id="siteBack" type="button" aria-label="Назад" title="Назад">×</button>
-<div id="ab" hidden><b>Режим владельца</b><button data-copyedit>Тексты сайта</button><button data-new>+ Новый товар</button><button data-import>Импорт резервной копии</button><input id="backupFile" type="file" accept=".json,application/json" hidden><button data-backup>Резервная копия JSON</button><button data-pw>Сменить пароль</button><button data-exit>Выйти</button><span id="abn" role="status"></span></div>
+<link rel="stylesheet" href="./shop.css?v=159af8d1f672"></head><body><button id="siteBack" type="button" aria-label="Назад" title="Назад">×</button>
+<div id="ab" hidden><b>Режим владельца</b><button id="ownerOrders">Заказы</button><button data-copyedit>Тексты сайта</button><button data-new>+ Новый товар</button><button data-import>Импорт резервной копии</button><input id="backupFile" type="file" accept=".json,application/json" hidden><button data-backup>Резервная копия JSON</button><button data-pw>Сменить пароль</button><button data-exit>Выйти</button><span id="abn" role="status"></span></div>
 <img id="ico" src="https://iusvdyjeimqrgtomojux.supabase.co/storage/v1/object/public/ananai-shop/brand/0d9567b6e792e3820b7e58949f2102f0bb803472d3f457530a89301a99bab0c7.png" alt="" hidden="">
 <header class="cover">
   <div class="window-copy">
@@ -18,6 +18,7 @@
     <div class="window-display" aria-hidden="true">
       <span class="window-peg"></span>
       <img class="window-garment" src="./assets/window-bodysuit.webp" width="600" height="580" alt="" decoding="async">
+      <div class="window-path"><div class="window-traveller"><span class="window-walker" data-frames="./assets/bear-walk.webp"></span></div></div>
       <img class="window-bear" src="./assets/window-bear.webp" width="405" height="500" alt="" decoding="async">
     </div>
     <button class="window-motion" type="button" hidden aria-label="Пауза анимации" aria-pressed="false" title="Приостановить анимацию"><span aria-hidden="true"></span></button>
@@ -54,21 +55,39 @@
 <p class="foot">Ananai × Наристе · Одежда для новорождённых · Оптовый каталог · <a href="#admin">Для владельца</a></p></section>
 </main>
 <dialog id="dm" aria-label="Модель"></dialog>
+<dialog id="productPhoto" aria-label="Фото товара">
+  <div class="photo-tools">
+    <button type="button" data-photo-size aria-pressed="false">Размер оригинала</button>
+    <button type="button" data-close aria-label="Закрыть фото">×</button>
+  </div>
+  <div class="photo-scroll" tabindex="0" aria-label="Просмотр фотографии"><img alt=""></div>
+</dialog>
 <dialog id="de" aria-label="Товар"><button class="x" data-close="" aria-label="Закрыть">×</button><div class="cbody" id="deb"></div></dialog>
 <dialog id="siteTexts"><button class="x" data-close="" aria-label="Закрыть">×</button><form class="cbody" id="textForm"><h3>Тексты сайта</h3><div id="textFields"></div><button class="btn add">Сохранить тексты</button><p id="textNote" role="status"></p></form></dialog>
 <dialog id="dc" aria-label="Ваш заказ"><button class="x" data-close="" aria-label="Закрыть">×</button>
 <div class="cbody"><h3>Ваш заказ</h3><div id="cl"></div><p class="tot">Итого: <b id="ct"></b></p>
 <form id="deliveryForm"><h3>Оформление заказа</h3>
-<label>Имя и фамилия получателя<input id="cn" autocomplete="name" required=""></label>
-<label>Номер телефона для связи<input id="phone" type="tel" autocomplete="tel" required=""></label>
-<label>Город доставки<input id="city" autocomplete="address-level2" required=""></label>
+<label>Имя и фамилия получателя<input id="cn" maxlength="160" autocomplete="name" required=""></label>
+<label>Номер телефона для связи<input id="phone" maxlength="40" type="tel" autocomplete="tel" required=""></label>
+<label>Город доставки<input id="city" maxlength="160" autocomplete="address-level2" required=""></label>
 <label>Способ получения<select id="method" required=""><option value="">Выберите способ</option><option>Курьером</option><option>Пункт выдачи</option><option>Самовывоз</option></select></label>
-<label id="addressLabel" hidden="">Адрес доставки — улица, дом, квартира<input id="address" autocomplete="street-address"></label>
-<label id="pointLabel" hidden="">Пункт выдачи — название или адрес<input id="point"></label>
-<label>Комментарий<textarea id="cc"></textarea></label>
-<div class="order-actions"><button type="submit" class="btn add">Отправить заказ в WhatsApp</button>
+<label id="addressLabel" hidden="">Адрес доставки — улица, дом, квартира<input id="address" maxlength="600" autocomplete="street-address"></label>
+<label id="pointLabel" hidden="">Пункт выдачи — название или адрес<input id="point" maxlength="600"></label>
+<label>Комментарий<textarea id="cc" maxlength="1500"></textarea></label>
+<div class="order-actions"><button type="submit" class="btn add">Оформить заказ</button>
 <button type="button" id="pictures" class="btn alt">Поделиться заказом с фото</button>
 <button type="button" id="receipt" class="btn alt">Скачать заказ с фото</button></div>
-<p class="mut small">Сообщение откроется в чате Ananai. Чтобы отправить фотографии вложениями, нажмите «Поделиться заказом с фото» и выберите WhatsApp и чат Ananai. Скачанный заказ также можно прикрепить в чате как документ.</p><p role="status" id="orderNote"></p></form></div></dialog>
+<p class="mut small">После оформления здесь появится номер заказа. Магазин свяжется с вами по указанному телефону.</p><p role="status" id="orderNote"></p></form></div></dialog>
+<dialog id="orderDone" aria-labelledby="doneTitle">
+  <div class="cbody"><h3 id="doneTitle">Заказ принят</h3><p id="doneNumber"></p>
+    <p>Магазин свяжется с вами по указанному телефону.</p>
+    <button class="btn add" data-close>Продолжить покупки</button></div>
+</dialog>
+<dialog id="ordersDialog" aria-labelledby="inboxTitle">
+  <button class="x" data-close aria-label="Закрыть">×</button>
+  <div class="cbody"><h3 id="inboxTitle">Заказы</h3><button class="btn alt" id="ordersRefresh">Обновить</button>
+    <p id="ownerOrdersStatus" role="status"></p><div id="ownerOrdersList"></div>
+    <nav class="order-pages" aria-label="Страницы заказов"><button id="ordersNewer" disabled>Новее</button><button id="ordersOlder" disabled>Старее</button></nav></div>
+</dialog>
 <div id="bar"><span id="bt"></span><button data-cart="">Открыть заказ</button></div>
-<dialog id="login"><button class="x" data-close aria-label="Закрыть">×</button><form id="loginForm" class="cbody"><h3>Вход для владельца</h3><label>Электронная почта<input id="email" type="email" autocomplete="username" required></label><label>Пароль<input id="pass" type="password" autocomplete="current-password" required></label><button class="btn add">Войти</button><p id="loginNote" role="status"></p></form></dialog><dialog id="closedStore"><div class="cbody"><h3>Каталог закрыт</h3><button class="btn add" data-reopen>Открыть Ananai</button></div></dialog><dialog id="passwordDialog"><button class="x" data-close aria-label="Закрыть">×</button><form class="cbody" id="passwordForm"><h3>Сменить пароль</h3><label>Текущий пароль<input type="password" id="oldPassword" autocomplete="current-password" required></label><label>Новый пароль<input type="password" id="newPassword" minlength="8" autocomplete="new-password" required></label><button class="btn add">Сохранить</button><p id="passNote" role="status"></p></form></dialog><script type="module" src="./shop.js?v=83d7ab3ffabc"></script></body></html>
+<dialog id="login"><button class="x" data-close aria-label="Закрыть">×</button><form id="loginForm" class="cbody"><h3>Вход для владельца</h3><label>Электронная почта<input id="email" type="email" autocomplete="username" required></label><label>Пароль<input id="pass" type="password" autocomplete="current-password" required></label><button class="btn add">Войти</button><p id="loginNote" role="status"></p></form></dialog><dialog id="closedStore"><div class="cbody"><h3>Каталог закрыт</h3><button class="btn add" data-reopen>Открыть Ananai</button></div></dialog><dialog id="passwordDialog"><button class="x" data-close aria-label="Закрыть">×</button><form class="cbody" id="passwordForm"><h3>Сменить пароль</h3><label>Текущий пароль<input type="password" id="oldPassword" autocomplete="current-password" required></label><label>Новый пароль<input type="password" id="newPassword" minlength="8" autocomplete="new-password" required></label><button class="btn add">Сохранить</button><p id="passNote" role="status"></p></form></dialog><script type="module" src="./shop.js?v=0f347fddfc0d"></script></body></html>

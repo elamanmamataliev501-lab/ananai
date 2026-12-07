@@ -1,7 +1,7 @@
+import {pendingOrder, rememberOrder, fingerprint, setupOrderInbox} from './orders.js?v=a7630238e3d2';
 const BASE = 'https://iusvdyjeimqrgtomojux.supabase.co';
 const KEY = 'sb_publishable_mBm_AmV5TFt4fCoPS8iQng_vR0TXcEe';
 const MEDIA = BASE + '/storage/v1/object/public/ananai-shop/';
-const WA = '996501506506';
 // Match the count next to the package label, independently of prices and clothing sizes.
 const packageLabel = /(?:^|[^\p{L}\p{N}])в\s+упаковке[\s:—–-]+(?:(?:по|микс)\s+)*([1-9]\d{0,4})(?!\d)(?:\s*шт(?:ук[аи]?)?(?!\p{L})|(?=[ \t]*(?:$|\n|[.,;!?](?!\d)|микс)))/iu;
 function minimumQuantity(row){
@@ -23,32 +23,74 @@ function setupShopWindow() {
   const display = document.querySelector('.shop-window');
   if (!display || !('IntersectionObserver' in window)) return;
 
-  const button = display.querySelector('.window-motion');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const visitKey = 'ananai_bear_entrance_v1';
+  if (reduced.matches || navigator.connection?.saveData) return;
+  try { if (sessionStorage.getItem(visitKey)) return; } catch {}
+
+  const button = display.querySelector('.window-motion');
+  const sprite = display.querySelector('.window-walker');
+  const seated = display.querySelector('.window-bear');
+  const frames = new Image();
   let visible = false;
   let paused = false;
+  let phase = 'waiting';
+  let timeout;
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  });
 
-  function updateMotion() {
-    button.hidden = reduced.matches;
-    display.classList.toggle('is-moving', visible && !paused && !reduced.matches && !document.hidden);
+  function finish() {
+    phase = 'done';
+    clearTimeout(timeout);
+    display.classList.remove('is-awaiting', 'is-arriving', 'is-moving');
+    button.hidden = true;
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', update);
+    if (reduced.removeEventListener) reduced.removeEventListener('change', update);
+    else reduced.removeListener(update);
   }
 
+  function update() {
+    if (phase === 'done') return;
+    if (reduced.matches) { finish(); return; }
+    const onScreen = visible && !document.hidden;
+    if (onScreen && phase === 'waiting') {
+      phase = 'loading';
+      timeout = setTimeout(finish, 6000);
+      frames.src = sprite.dataset.frames;
+    } else if (onScreen && phase === 'ready') {
+      phase = 'walking';
+      display.classList.replace('is-awaiting', 'is-arriving');
+      button.hidden = false;
+      try { sessionStorage.setItem(visitKey, '1'); } catch {}
+    }
+    display.classList.toggle('is-moving', phase === 'walking' && onScreen && !paused);
+  }
+
+  frames.onload = () => {
+    if (phase !== 'loading') return;
+    clearTimeout(timeout);
+    sprite.style.backgroundImage = 'url("' + frames.src + '")';
+    phase = 'ready';
+    update();
+  };
+  frames.onerror = finish;
   button.addEventListener('click', () => {
     paused = !paused;
     button.setAttribute('aria-pressed', String(paused));
     button.title = paused ? 'Продолжить анимацию' : 'Приостановить анимацию';
-    updateMotion();
+    update();
   });
-
-  const observer = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    updateMotion();
+  seated.addEventListener('animationend', event => {
+    if (event.animationName === 'bear-settle') finish();
   });
+  display.classList.add('is-awaiting');
+  document.addEventListener('visibilitychange', update);
+  if (reduced.addEventListener) reduced.addEventListener('change', update);
+  else reduced.addListener(update);
   observer.observe(display);
-  document.addEventListener('visibilitychange', updateMotion);
-  if (reduced.addEventListener) reduced.addEventListener('change', updateMotion);
-  else reduced.addListener(updateMotion);
-  updateMotion();
 }
 setupShopWindow();
 
@@ -68,11 +110,11 @@ function storeRow(row){
   models.set(model.id,model);return model;
 }
 function errMsg(err){return err.status===401 || err.status===403 ? 'Доступ запрещён. Войдите в аккаунт владельца.' : err.message;}
-async function call(path,{method='GET',body,headers={},token,raw=false}={}){
+async function call(path,{method='GET',body,headers={},token,raw=false,signal}={}){
   const h={apikey:KEY,...headers};
   if(token)h.Authorization='Bearer '+token;
   if(body!==undefined && !raw)h['Content-Type']='application/json';
-  const res=await fetch(BASE+path,{method,headers:h,body:body===undefined?undefined:raw?body:JSON.stringify(body),cache:'no-store'});
+  const res=await fetch(BASE+path,{method,signal,headers:h,body:body===undefined?undefined:raw?body:JSON.stringify(body),cache:'no-store'});
   const text=await res.text();let data;
   try{data=text?JSON.parse(text):null}catch{data=null}
   if(!res.ok)throw Object.assign(new Error(data?.msg||data?.message||data?.error_description||'Ошибка сервера '+res.status),{status:res.status,code:data?.code});
@@ -206,15 +248,52 @@ function openModel(model,colorIndex=0){
   cur={id:model.id,c:model.colors[colorIndex]?colorIndex:0,s:null,q:model.minimum,requestedColor:'Как на фото'};
   renderM();show(dm);
 }
+function cardPhoto(model) {
+  const full = model.img || model.thumb || PH;
+  // Imported originals are compact already. Their legacy previews can be only 165 px wide.
+  const preview = full.startsWith(MEDIA + 'owner/') && model.thumb && model.thumb !== full ? model.thumb : '';
+  const sources = preview ? ' srcset="' + esc(preview) + ' 1x, ' + esc(full) + ' 2x"' : '';
+  return '<img decoding="async" loading="lazy" src="' + esc(preview || full) + '"' + sources +
+    ' alt="' + esc(model.name) + '">';
+}
 function card(m){
 var ad=admin?'<div class="adm"><button data-edit="'+esc(m.id)+'">Изменить</button><button data-del="'+esc(m.id)+'">Удалить</button></div>':"";
-return '<div><button class="pc" data-open="'+esc(m.id)+'" aria-label="'+esc(m.name)+'"><img decoding="async" src="'+esc(m.thumb||im(m))+'" alt="'+esc(m.name)+'" loading="lazy"><span class="pm"><span class="pn">'+esc(m.name)+'</span><span class="pa">'+(m.art?esc(m.art):"ОТ "+m.minimum+" ШТ.")+'</span><span class="pp">'+pr(m)+'</span></span></button>'+ad+'</div>'}
+return '<div><button class="pc" data-open="'+esc(m.id)+'" aria-label="'+esc(m.name)+'">'+cardPhoto(m)+'<span class="pm"><span class="pn">'+esc(m.name)+'</span><span class="pa">'+(m.art?esc(m.art):"ОТ "+m.minimum+" ШТ.")+'</span><span class="pp">'+pr(m)+'</span></span></button>'+ad+'</div>'}
+
+const photoViewer = $('productPhoto');
+const photoFrame = photoViewer.querySelector('.photo-scroll');
+const enlargedPhoto = photoFrame.querySelector('img');
+const photoSizeButton = photoViewer.querySelector('[data-photo-size]');
+
+dm.addEventListener('click', event => {
+  const button = event.target.closest('[data-view-photo]');
+  if (!button) return;
+  const productPhoto = button.querySelector('img');
+  enlargedPhoto.src = productPhoto.currentSrc || productPhoto.src;
+  enlargedPhoto.alt = productPhoto.alt;
+  photoViewer.classList.remove('native-size');
+  photoSizeButton.setAttribute('aria-pressed', 'false');
+  show(photoViewer);
+  photoFrame.scrollTo(0, 0);
+});
+
+photoSizeButton.addEventListener('click', () => {
+  const nativeSize = photoViewer.classList.toggle('native-size');
+  photoSizeButton.setAttribute('aria-pressed', String(nativeSize));
+  photoFrame.scrollTo({
+    left: (photoFrame.scrollWidth - photoFrame.clientWidth) / 2,
+    top: (photoFrame.scrollHeight - photoFrame.clientHeight) / 2
+  });
+});
+photoViewer.addEventListener('close', () => enlargedPhoto.removeAttribute('src'));
 
 function renderM(f){var m=byId(cur.id),c=m.colors[cur.c],img=(c&&c.img)||im(m);
 var col=m.colors.length?'<div class="lbl">Цвет: <b>'+esc(c.name)+'</b></div><div class="sw">'+m.colors.map(function(k,j){return '<button class="swb" data-c="'+j+'" aria-label="'+esc(k.name)+'" aria-pressed="'+(j===cur.c)+'" style="background:'+esc(k.hex)+'"></button>'}).join("")+'</div>':
 '<label class="lbl" for="requestedColor">Желаемый цвет (уточним наличие)</label><input id="requestedColor" type="text" list="requestedColors" maxlength="60" placeholder="Выберите или укажите цвет" value="'+esc(cur.requestedColor)+'"><datalist id="requestedColors"><option value="Как на фото"><option value="Белый"><option value="Бежевый"><option value="Молочный"><option value="Розовый"><option value="Голубой"><option value="Серый"><option value="Зелёный"><option value="Чёрный"></datalist>';
 var sz=m.sizes.length?'<div class="lbl">Размер (рост, см)</div><div class="sz">'+m.sizes.map(function(s,j){return '<button class="chip" data-si="'+j+'" aria-pressed="'+(s===cur.s)+'"><b>'+esc(s)+'</b>'+(AGE[s]?'<small>'+AGE[s]+'</small>':"")+'</button>'}).join("")+'</div>':"";
-dm.innerHTML='<button class="x" data-close aria-label="Закрыть">×</button><div class="mgrid"><img class="big" src="'+esc(img)+'" alt="'+esc(m.name)+'"><div class="mbody"><h3>'+esc(m.name)+'</h3>'+(m.art?'<p class="mut" style="margin:0 0 8px">'+esc(m.art)+'</p>':"")+'<p class="mut">'+esc(m.desc)+'</p><p class="pr2">'+(hp(m)?fmt(m.price)+' <span class="mut" style="font-weight:400;font-size:14px">за штуку</span>':'Цена по запросу')+'</p>'+col+sz+
+const photo = '<img class="big" src="'+esc(img)+'" alt="'+esc(m.name)+'">';
+const photoButton = img === PH ? photo : '<button type="button" class="view-product-photo" data-view-photo aria-label="Увеличить фото: '+esc(m.name)+'">'+photo+'<span>Увеличить фото</span></button>';
+dm.innerHTML='<button class="x" data-close aria-label="Закрыть">×</button><div class="mgrid">'+photoButton+'<div class="mbody"><h3>'+esc(m.name)+'</h3>'+(m.art?'<p class="mut" style="margin:0 0 8px">'+esc(m.art)+'</p>':"")+'<p class="mut">'+esc(m.desc)+'</p><p class="pr2">'+(hp(m)?fmt(m.price)+' <span class="mut" style="font-weight:400;font-size:14px">за штуку</span>':'Цена по запросу')+'</p>'+col+sz+
 '<div class="lbl">Количество, шт. (минимум '+m.minimum+')</div><div class="qty"><button data-q="-1" aria-label="Меньше">−</button><input id="qi" type="number" min="'+m.minimum+'" inputmode="numeric" value="'+cur.q+'" aria-label="Количество"><button data-q="1" aria-label="Больше">+</button></div><button class="btn add" data-add>Добавить в заказ</button><p class="note" id="note" role="status" aria-live="polite"></p></div></div>';
 if(f){var e=dm.querySelector(f);if(e)e.focus()}}
 
@@ -294,7 +373,7 @@ function editTexts(){
 function clearOwner(){
   session=null;admin=false;ed=null;$('ab').hidden=true;
   renderSectionList();
-  for(const d of [de,$('siteTexts'),$('passwordDialog')])if(d.open)d.close();
+  for(const d of [de,$('siteTexts'),$('passwordDialog'),$('ordersDialog')])if(d.open)d.close();
   if(loaded)render().catch(fail);
 }
 $('loginForm').onsubmit=async e=>{
@@ -320,18 +399,27 @@ async function logout(){
   const token=session?.access_token;clearOwner();history.replaceState(null,'',location.pathname+location.search);
   if(token)await call('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});
 }
-function resizePhoto(image,maxSide){
+function resizePhoto(image,maxSide,quality){
   const scale=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
-  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Не удалось обработать фото.')),'image/webp',.84));
+  const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  return new Promise((resolve, reject) => {
+    const finish = blob => {
+      if (blob && blob.size <= 6 * 1024 * 1024) resolve(blob);
+      else reject(Error('Не удалось подготовить фото до 6 МБ.'));
+    };
+    canvas.toBlob(blob => {
+      if (blob && blob.size <= 6 * 1024 * 1024) finish(blob);
+      else canvas.toBlob(finish, 'image/jpeg', .85);
+    }, 'image/webp', quality);
+  });
 }
 async function preparePhoto(file,draft,color){
   if(!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type)||file.size>25*1024*1024)throw Error('Выберите фото JPG, PNG, WebP или AVIF до 25 МБ.');
   draft.pending=(draft.pending||0)+1;const url=URL.createObjectURL(file);
   try{
     const image=new Image();image.src=url;await image.decode();
-    const full=await resizePhoto(image,1600),thumb=color?null:await resizePhoto(image,320);
+    const full=await resizePhoto(image,2048,.9),thumb=color?null:await resizePhoto(image,480,.86);
     if(ed!==draft)return;
     const preview=URL.createObjectURL(full);(draft.previews??=[]).push(preview);
     if(color){color.img=preview;color.file=full}else{draft.img=preview;draft.fullFile=full;draft.thumbFile=thumb}
@@ -436,11 +524,97 @@ async function verifiedOrder(){
   }
   return orderData();
 }
-$('deliveryForm').onsubmit=async e=>{
-  e.preventDefault();if(!cart.length)return;
-  try{const o=await verifiedOrder();if(o)location.assign('https://wa.me/'+WA+'?text='+encodeURIComponent(o.message))}
-  catch(err){$('orderNote').textContent=errMsg(err)}
+const refreshInbox = setupOrderInbox({
+  isOwner: () => admin,
+  readPage: async cursor => rest('ananai_orders?select=id,created_at,customer,items,units,total,unpriced_units&order=id.desc&limit=21' +
+    (cursor === null ? '' : '&id=lt.' + encodeURIComponent(cursor)), {token: await ownerToken()}),
+  imageUrl: media, formatPrice: fmt
+});
+
+let sendingOrder = false;
+function cartSignature() {
+  return fingerprint(cart.map(x => [x.id, x.q, x.s, x.colorName || '', x.requestedColor || '']));
+}
+
+async function finishOrder(number, attempt) {
+  if (await cartSignature() === attempt.cart) {
+    ++cartTicket; cart = []; upd(); renderC();
+    $('deliveryForm').reset(); deliveryFields();
+  }
+  rememberOrder(null);
+  $('orderNote').textContent = '';
+  if (dc.open) dc.close();
+  $('doneNumber').textContent = 'Ваш заказ № ' + number;
+  show($('orderDone'));
+  refreshInbox();
+}
+
+async function lookupOrder(attempt) {
+  return rest('rpc/ananai_order_receipt', {
+    method: 'POST', body: {p_key: attempt.key}, signal: AbortSignal.timeout?.(25000)
+  });
+}
+
+function checkoutBusy(busy) {
+  sendingOrder = busy;
+  const form = $('deliveryForm');
+  form.querySelector('button[type=submit]').disabled = busy;
+  form.setAttribute('aria-busy', String(busy));
+  for (const node of dc.querySelectorAll('#cl, label, .order-actions, [data-close]')) node.inert = busy;
+}
+
+dc.addEventListener('cancel', e => { if (sendingOrder) e.preventDefault(); });
+$('deliveryForm').onsubmit = async e => {
+  e.preventDefault();
+  if (sendingOrder || !cart.length) return;
+  checkoutBusy(true);
+  $('orderNote').textContent = 'Оформляем заказ…';
+  try {
+    let attempt = pendingOrder();
+    if (attempt) {
+      const previous = await lookupOrder(attempt);
+      if (previous != null) { await finishOrder(previous, attempt); return; }
+    }
+    const order = await verifiedOrder();
+    if (!order) return;
+    const customer = Object.fromEntries(Object.entries({name:'cn', phone:'phone', city:'city', method:'method',
+      address:'address', point:'point', comment:'cc'}).map(([key,id]) => [key,$(id).value.trim()]));
+    if (customer.method !== 'Курьером') customer.address = '';
+    if (customer.method !== 'Пункт выдачи') customer.point = '';
+    const lines = cart.map(line => {
+      const item = byId(line.id);
+      return {id:item.id, version:item.version, quantity:line.q, size:line.s, color:item.colors[line.c]?.name || line.requestedColor || 'Как на фото'};
+    });
+    const signature = await fingerprint([customer,lines]);
+    if (!attempt || attempt.signature !== signature) {
+      attempt = {key:attempt?.key || crypto.randomUUID(), signature, cart:await cartSignature()};
+      rememberOrder(attempt);
+    }
+    const number = await rest('rpc/ananai_order_submit', {
+      method:'POST', body:{p_key:attempt.key, p_customer:customer, p_lines:lines}, signal:AbortSignal.timeout?.(25000)
+    });
+    if (!Number.isSafeInteger(number) || number < 1) throw Error('Подтверждение не получено.');
+    await finishOrder(number, attempt);
+  } catch (error) {
+    const attempt = pendingOrder();
+    if (attempt && error.code === 'P0001' && error.message.includes('уже оформлен')) {
+      try {
+        const number = await lookupOrder(attempt);
+        if (number != null) { await finishOrder(number, {...attempt, cart: null}); return; }
+      } catch {}
+    }
+    $('orderNote').textContent = error.code === 'P0001' ? error.message :
+      'Не удалось получить подтверждение. Проверьте соединение и нажмите «Оформить заказ» ещё раз.';
+  } finally {
+    checkoutBusy(false);
+  }
 };
+
+// Recover a submission whose response was lost when the customer closed or reloaded the tab.
+const savedAttempt = pendingOrder();
+if (savedAttempt) lookupOrder(savedAttempt).then(number => {
+  if (number != null && !sendingOrder && pendingOrder()?.key === savedAttempt.key) return finishOrder(number, savedAttempt);
+}).catch(() => {});
 $('receipt').onclick=async()=>{try{const o=await verifiedOrder();if(o)await receipt(o)}catch(err){$('orderNote').textContent=errMsg(err)}};
 $('pictures').onclick=async()=>{
   try{
@@ -462,7 +636,7 @@ document.addEventListener('click',async event=>{
   const section=event.target.closest('[data-section]');
   if(section){event.preventDefault();history.pushState(null,'',section.hash);await openHash();return}
   if(event.target.closest('a[href="#admin"]')){event.preventDefault();if(!admin){history.replaceState(null,'','#admin');show($('login'))}else $('ab').scrollIntoView();return}
-  if(event.target.matches('dialog')){if(event.target!==de||!ed?.saving)event.target.close();return}
+  if(event.target.matches('dialog')){if(event.target===dc && sendingOrder)return;if(event.target!==de||!ed?.saving)event.target.close();return}
   const button=event.target.closest('button');if(!button)return;const d=button.dataset;
   try{
     if('reopen' in d){$('closedStore').close();window.scrollTo(0,0)}
@@ -511,7 +685,7 @@ document.addEventListener('change',async e=>{
 window.addEventListener('hashchange',()=>openHash().catch(fail));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void synchronize()});
 window.addEventListener('focus',()=>synchronize());window.addEventListener('online',()=>synchronize(true));
-setInterval(()=>{if(!document.hidden)void synchronize()},20000);
+setInterval(()=>{if(!document.hidden){void synchronize();refreshInbox()}},20000);
 $('catalogStatus').textContent='Загружаем каталог…';synchronize(true);
 
 $('backupFile').onchange=async e=>{

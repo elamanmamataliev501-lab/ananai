@@ -63,13 +63,49 @@ button,input,textarea,select{font:inherit}
 }
 .window-motion span { width: 10px; height: 12px; border-inline: 3px solid currentColor; }
 .window-motion[aria-pressed="true"] span { width: 0; border: 6px solid transparent; border-left: 9px solid currentColor; border-right: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .window-garment { animation: garment-sway 4.8s ease-in-out infinite alternate paused; }
-  .window-bear { animation: bear-breathe 3.2s ease-in-out infinite alternate paused; }
-  .shop-window.is-moving .window-display img { animation-play-state: running; }
+.window-path { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.window-traveller { position: absolute; inset: 0; visibility: hidden; }
+.window-walker {
+  position: absolute; right: 4%; bottom: 1.6%; width: 40%; aspect-ratio: 235/346;
+  background-size: 400% 100%; background-repeat: no-repeat;
 }
-@keyframes garment-sway { from { transform: rotate(-2.7deg); } to { transform: rotate(2.7deg); } }
-@keyframes bear-breathe { from { transform: scale(1); } to { transform: scale(1.008, 1.014); } }
+.window-traveller::before {
+  content: ""; position: absolute; bottom: 1.8%; right: 9%; width: 27%; height: 3.2%;
+  background: radial-gradient(ellipse, #87745755, transparent 72%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shop-window.is-awaiting .window-bear,
+  .shop-window.is-awaiting .window-display::after,
+  .shop-window.is-arriving .window-display::after { opacity: 0; }
+  .shop-window.is-arriving .window-traveller {
+    visibility: visible;
+    animation: bear-enter 3.05s linear both paused;
+  }
+  .shop-window.is-arriving .window-walker {
+    animation: bear-footsteps .63s steps(1, end) infinite paused;
+  }
+  .shop-window.is-arriving .window-bear { animation: bear-settle 3.05s ease-out both paused; }
+  .shop-window.is-moving .window-traveller,
+  .shop-window.is-moving .window-walker,
+  .shop-window.is-moving .window-bear { animation-play-state: running; }
+}
+@keyframes bear-enter {
+  0% { transform: translateX(51%); opacity: 1; }
+  77% { transform: translateX(2%); opacity: 1; }
+  84% { transform: translateX(0); opacity: 1; }
+  91%, 100% { transform: translate(0, 2%); opacity: 0; }
+}
+@keyframes bear-footsteps {
+  0%, 100% { background-position: 0% 50%; transform: translateY(0); }
+  25% { background-position: 33.333333% 50%; transform: translateY(-1.1%); }
+  50% { background-position: 66.666667% 50%; transform: translateY(0); }
+  75% { background-position: 100% 50%; transform: translateY(-1.1%); }
+}
+@keyframes bear-settle {
+  0%, 82% { transform: translateY(-8%); opacity: 0; }
+  92% { transform: translateY(1%); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
 @media (max-width: 680px) {
   .cover { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 35px 20px 30px; }
   .window-copy { align-items: center; text-align: center; }
@@ -145,6 +181,17 @@ dialog::backdrop{background:rgba(20,35,25,.6)}
 .mgrid{display:grid;grid-template-columns:1fr 1fr}
 @media(max-width:640px){.mgrid{grid-template-columns:1fr}.big{max-height:50dvh}}
 .big{width:100%;height:100%;object-fit:contain;background:var(--gl);aspect-ratio:4/5;display:block}
+.view-product-photo { position: relative; display: block; min-width: 0; padding: 0; border: 0; background: var(--gl); cursor: zoom-in; }
+.view-product-photo span { position: absolute; left: 12px; bottom: 10px; padding: 5px 11px; border-radius: 20px; background: #fff; color: var(--ink); font-size: 13px; box-shadow: 0 1px 5px #23372c26; }
+#productPhoto { width: min(1120px, 100%); height: 94dvh; max-height: 100dvh; padding: 0; overflow: hidden; background: #faf9f6; }
+#productPhoto[open] { display: flex; flex-direction: column; }
+.photo-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 7px 12px; background: white; }
+.photo-tools button { min-height: 44px; min-width: 44px; padding: 5px 14px; border: 1px solid var(--ln); border-radius: 24px; color: var(--ink); background: white; cursor: pointer; }
+.photo-tools [aria-pressed="true"] { color: white; background: var(--gd); }
+.photo-tools [data-close] { font-size: 25px; line-height: 1; }
+.photo-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; }
+.photo-scroll img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#productPhoto.native-size .photo-scroll img { width: auto; height: auto; max-width: none; margin-inline: auto; }
 .mbody,.cbody{padding:28px 28px calc(28px + env(safe-area-inset-bottom,0px))}
 .mbody h3,.cbody h3{font-size:22px;line-height:1.2;color:var(--ink);margin:0 40px 10px 0}
 .mut{color:var(--mu)}
@@ -233,3 +280,30 @@ h2.t,.coop h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.025em}
 #catalogArea{scroll-margin-top:1rem} .pc{width:100%}
 #catalogTools select{max-width:100%} .order-actions button{min-height:44px}
 @media(max-width:540px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cards .pn,.cards .pp{font-size:13px}.cards .pm{padding:8px}}
+
+#ordersDialog { width: min(600px, 100%); }
+#ownerOrdersList details { padding: 12px 0; border-bottom: 1px solid var(--ln); }
+#ownerOrdersList summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
+#ownerOrdersList p, .order-entry { overflow-wrap: anywhere; }
+.order-entry { display: flex; align-items: center; gap: 12px; margin: 12px 0; }
+.order-entry img { width: 60px; height: 72px; object-fit: contain; border-radius: 6px; }
+.order-entry small { display: block; }
+.order-pages { display: flex; justify-content: space-between; margin-top: 16px; }
+.order-pages button { min-height: 44px; background: white; border: 1px solid var(--ln); border-radius: 8px; padding: 7px 15px; cursor: pointer; }
+.order-pages button:disabled { opacity: .45; cursor: default; }
+#orderDone h3 { color: var(--gd); }
+#doneNumber { font-weight: bold; }
+
+/* The printed paper stays behind the cards, within the catalog. */
+#secs:not(:empty) {
+  --catalog-gutter: clamp(18px, 4vw, 48px);
+  margin-inline: calc(-1 * var(--catalog-gutter));
+  padding: 0 var(--catalog-gutter) 28px;
+  background: linear-gradient(#fff6, #fff6), #faf9f2 url("./assets/nursery-flight.webp") repeat 50% 0 / 360px 360px;
+}
+#secs .sh h2 {
+  flex: 0 1 auto; margin-right: auto;
+  padding: .22em .48em; border-radius: 5px; color: #23382e; background: #fffdf4ed;
+}
+#secs .cards .pc { background: #fff; }
+#secs .cards .pc:hover img { transform: none; }
