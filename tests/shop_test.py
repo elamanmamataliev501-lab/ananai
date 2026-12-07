@@ -1,5 +1,8 @@
 import asyncio
 import json
+import os
+import re
+import urllib.request
 import shutil
 from urllib.parse import urlsplit, parse_qs
 from playwright.async_api import async_playwright, expect
@@ -14,7 +17,15 @@ async def check(browser, url):
     page.on('pageerror', lambda err: errors.append(str(err)))
     await page.goto(url, wait_until='domcontentloaded')
     await page.locator('#catalogSearch').fill('Майка Супрем с принтом')
-    await page.locator('[data-open="p0"]').click()
+    card=page.locator('[data-open="p0"]')
+    await expect(card.locator('img')).to_have_attribute('src', re.compile('/shop/5bca4842'))
+    await card.click()
+    await page.locator('[data-view-photo]').click()
+    await expect(page.locator('#productPhoto')).to_be_visible()
+    await page.locator('[data-photo-size]').click()
+    await expect(page.locator('[data-photo-size]')).to_have_attribute('aria-pressed','true')
+    await page.locator('#productPhoto [data-close]').click()
+    await expect(page.locator('#dm')).to_be_visible()
     qty = page.locator('#qi')
     await expect(qty).to_have_value('5')
     await expect(qty).to_have_attribute('min', '5')
@@ -47,19 +58,68 @@ async def check(browser, url):
     await page.locator('#phone').fill('+996000000000')
     await page.locator('#city').fill('Бишкек')
     await page.locator('#method').select_option('Самовывоз')
-    messages=[]
+    event_path = os.getenv('GITHUB_EVENT_PATH')
+    event = json.load(open(event_path)) if event_path else {}
+    live = url == SITES[0] and '[live-checkout]' in (event.get('head_commit') or {}).get('message','')
+    await page.locator('#cc').fill('ANANAI storefront checkout QA ' + os.getenv('GITHUB_RUN_ID','local'))
+    submissions, messages = [], []
+    number = [707]
+    async def submit(route):
+        body = route.request.post_data_json
+        assert body['p_lines'][0]['id']=='p0' and body['p_lines'][0]['quantity']==5
+        submissions.append(body['p_key'])
+        if live:
+            response = await route.fetch()
+            assert response.ok, await response.text()
+            number[0] = await response.json()
+            print('QA receipt', number[0], flush=True)
+        await route.abort()  # Simulate a lost acknowledgement.
+    async def lookup(route):
+        assert route.request.post_data_json['p_key']==submissions[0]
+        if live: await route.continue_()
+        else: await route.fulfill(status=200,json=number[0])
     async def whatsapp(route):
-        messages.append(parse_qs(urlsplit(route.request.url).query)['text'][0])
-        await route.fulfill(status=200, body='Captured without sending')
+        messages.append(True)
+        await route.abort()
+    await page.route('**/rpc/ananai_order_submit',submit)
+    await page.route('**/rpc/ananai_order_receipt',lookup)
     await page.route('https://wa.me/**',whatsapp)
     await page.locator('#deliveryForm button[type=submit]').click()
     await expect(page.locator('#orderNote')).to_contain_text('минимальный заказ — 5 шт.')
-    assert not messages
+    assert not submissions
     await page.locator('[data-cq][data-d="1"]').click()
     await expect(page.locator('#ct')).to_contain_text('5 шт.')
     await page.locator('#deliveryForm button[type=submit]').click()
-    await page.wait_for_url('https://wa.me/**')
-    assert len(messages)==1 and '5 шт.' in messages[0] and '425' in messages[0]
+    await expect(page.locator('#orderNote')).to_contain_text('Не удалось получить подтверждение')
+    await expect(page.locator('#ct')).to_contain_text('425')
+    await page.locator('#deliveryForm button[type=submit]').click()
+    await expect(page.locator('#orderDone')).to_be_visible()
+    await expect(page.locator('#doneNumber')).to_have_text('Ваш заказ № ' + str(number[0]))
+    assert not messages and len(submissions)==1 and page.url.startswith(url)
+    await page.get_by_text('Продолжить покупки',exact=True).click()
+    await expect(page.locator('#bar')).not_to_have_class('on')
+    if live:
+        def get_json(address, headers):
+            with urllib.request.urlopen(urllib.request.Request(address,headers=headers),timeout=15) as response:
+                return json.load(response)
+        oidc = get_json(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=ananai-qa',
+                        {'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})['value']
+        credentials = get_json('https://iusvdyjeimqrgtomojux.supabase.co/functions/v1/ananai-qa-session',
+                               {'Authorization':'Bearer '+oidc})
+        await page.get_by_text('Для владельца',exact=True).click()
+        await page.locator('#email').fill(credentials['email'])
+        await page.locator('#pass').fill(credentials['password'])
+        await page.locator('#loginForm button').click()
+        await page.locator('#ownerOrders').click()
+        entry = page.locator('#ownerOrdersList details[data-order="' + str(number[0]) + '"]')
+        await entry.locator('summary').click()
+        await expect(entry).to_contain_text('Проверка магазина')
+        await expect(entry).to_contain_text('425')
+        await expect(entry).to_contain_text('Майка Супрем с принтом')
+        assert await entry.locator('img').count()==1
+        await page.locator('#ordersDialog [data-close]').click()
+        await page.locator('[data-exit]').click()
+        print('PASS real owner inbox, persisted order, variants, retry and photo',flush=True)
     for product,minimum in [('q0401',6),('q1911',2),('p37',3),('p82504b30-7aba-458a-bb39-d1ddd7e11a0d',4),('p686af346-80ae-42ba-8e9d-108e34aa1110',10),('pmwux3mml',1),('q3010',1),('p36',1),('p13',6)]:
         await page.goto(url+'#model='+product,wait_until='domcontentloaded')
         await expect(page.locator('#dm[open]')).to_be_visible()
@@ -67,7 +127,7 @@ async def check(browser, url):
         await expect(qty).to_have_value(str(minimum))
         await page.locator('#dm [data-close]').click()
     assert not errors, errors
-    print('PASS',url,'package defaults 2/3/4/5/6/10, unmarked and unspecified products, manual quantity, single-unit increments, cart, checkout and WhatsApp handoff',flush=True)
+    print('PASS',url,'package defaults 2/3/4/5/6/10, unmarked and unspecified products, manual quantity, single-unit increments, cart, in-catalog checkout and photo viewer',flush=True)
     await ctx.close()
 
 
@@ -76,6 +136,11 @@ async def check_window(browser, url, width, motion):
                                     reduced_motion=motion, is_mobile=width < 680)
     page = await ctx.new_page()
     try:
+        frames_allowed=asyncio.Event()
+        async def permit_frames(route):
+            await frames_allowed.wait()
+            await route.continue_()
+        await page.route('**/assets/bear-walk.webp',permit_frames)
         await page.goto(url, wait_until='domcontentloaded')
         garment = page.locator('.window-garment')
         toggle = page.locator('.window-motion')
@@ -83,22 +148,26 @@ async def check_window(browser, url, width, motion):
         await page.wait_for_function("""Array.from(document.querySelectorAll('.cover img'))
             .every(image => image.complete && image.naturalWidth > 0)""")
         assert await page.evaluate("document.querySelector('.cover').scrollWidth <= innerWidth + 1")
+        await expect(garment).to_have_css('animation-name','none')
+        frames_allowed.set()
         if motion == 'reduce':
             await expect(toggle).to_be_hidden()
-            await expect(garment).to_have_css('animation-name', 'none')
         else:
-            await expect(garment).to_have_css('animation-play-state', 'running')
-            await page.wait_for_function("document.querySelector('.window-garment').getAnimations()[0]?.currentTime > 180")
+            traveller = page.locator('.window-traveller')
+            await expect(traveller).to_have_css('animation-name','bear-enter')
             await toggle.click()
-            await expect(toggle).to_have_attribute('aria-pressed', 'true')
-            await expect(garment).to_have_css('animation-play-state', 'paused')
+            await expect(traveller).to_have_css('animation-play-state','paused')
             await toggle.click()
-            await expect(garment).to_have_css('animation-play-state', 'running')
+            await expect(traveller).to_have_css('animation-play-state','running')
+            await expect(toggle).to_be_hidden(timeout=8000)
+            await expect(page.locator('.window-bear')).to_have_css('opacity','1')
+            await page.reload(wait_until='domcontentloaded')
+            await expect(toggle).to_be_hidden()
+            await expect(traveller).to_be_hidden()
         await page.get_by_role('link', name='Открыть каталог', exact=True).click()
         await page.wait_for_url('**/#toc')
         await expect(page.locator('#toc a').first).to_be_visible()
-        if motion != 'reduce':
-            await expect(garment).to_have_css('animation-play-state', 'paused')
+        assert 'nursery-flight.webp' in await page.locator('#secs').evaluate("e=>getComputedStyle(e).backgroundImage")
         await page.locator('.pc').first.click()
         await expect(page.locator('#dm')).to_be_visible()
         print(f'PASS shop window, catalog and product {width}px {motion}: {url}', flush=True)
@@ -114,3 +183,4 @@ async def main():
         await browser.close()
 
 asyncio.run(main())
+
