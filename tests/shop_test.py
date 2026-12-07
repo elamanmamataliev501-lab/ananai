@@ -60,7 +60,7 @@ async def check(browser, url):
     await page.locator('#deliveryForm button[type=submit]').click()
     await page.wait_for_url('https://wa.me/**')
     assert len(messages)==1 and '5 шт.' in messages[0] and '425' in messages[0]
-    for product,minimum in [('q0401',6),('q1911',2),('p37',3),('p82504b30-7aba-458a-bb39-d1ddd7e11a0d',4),('p686af346-80ae-42ba-8e9d-108e34aa1110',10),('pmwux3mml',1),('q3010',1),('p36',1),('p13',1)]:
+    for product,minimum in [('q0401',6),('q1911',2),('p37',3),('p82504b30-7aba-458a-bb39-d1ddd7e11a0d',4),('p686af346-80ae-42ba-8e9d-108e34aa1110',10),('pmwux3mml',1),('q3010',1),('p36',1),('p13',6)]:
         await page.goto(url+'#model='+product,wait_until='domcontentloaded')
         await expect(page.locator('#dm[open]')).to_be_visible()
         await expect(qty).to_have_attribute('min',str(minimum))
