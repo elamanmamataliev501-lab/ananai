@@ -152,6 +152,10 @@ async def check_window(browser, url, width, motion):
         pixels = lambda: canvas.evaluate("c => c.toDataURL()")
         pose = lambda: garment.evaluate("el => getComputedStyle(el).transform")
         await expect(garment).to_be_visible()
+        await expect(garment).to_have_attribute('src', './assets/window-bodysuit.webp')
+        await expect(poster).to_have_attribute('src', './assets/teddy-hf-poster.webp')
+        await expect(scene.locator('.window-credit')).to_have_count(0)
+        await page.wait_for_function("document.querySelector('.window-garment').naturalWidth > 0")
         assert await page.evaluate("document.querySelector('.cover').scrollWidth <= innerWidth + 1")
         await page.wait_for_function("document.querySelector('.window-bear').naturalWidth > 0")
         if motion == 'reduce':
@@ -173,6 +177,18 @@ async def check_window(browser, url, width, motion):
             await expect(scene).to_have_attribute('data-scene','idle',timeout=16000)
             await expect(canvas).to_be_visible()
             await expect(toggle).to_be_visible()
+            assert any('teddy-hf-entrance.webp' in u for u in media_requests)
+            assert any('teddy-hf-idle.webp' in u for u in media_requests)
+            # The bear layer is composited over the display beside the separate garment.
+            transparent, opaque = await canvas.evaluate("""c => {
+              const data = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+              let clear = 0, solid = 0;
+              for (let i = 3; i < data.length; i += 4) {
+                clear += data[i] === 0; solid += data[i] > 220;
+              }
+              return [clear / (data.length / 4), solid / (data.length / 4)];
+            }""")
+            assert transparent > .20 and opaque > .08, (transparent, opaque)
             frame, angle = await pixels(), await pose()
             await page.wait_for_timeout(550)
             assert frame != await pixels() and angle != await pose()
