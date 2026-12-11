@@ -106,7 +106,9 @@ async def check(browser, url):
     await expect(page.locator('#ct')).to_contain_text('5 шт.')
     await expect(page.locator('#ct')).to_contain_text('425')
     # This browser's saved cart represents an order made before package minimums existed.
-    await page.evaluate("""() => {
+    await page.evaluate("sessionStorage.setItem('qaLegacyCart','1')")
+    await page.add_init_script("""if (sessionStorage.getItem('qaLegacyCart')) {
+      sessionStorage.removeItem('qaLegacyCart');
       const k='ananai_catalog_cart_v2',lines=JSON.parse(localStorage.getItem(k));
       lines[0].q=1;localStorage.setItem(k,JSON.stringify(lines));
     }""")
@@ -326,7 +328,10 @@ async def check_window(browser, url, width, motion):
 async def main():
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
-        await asyncio.gather(*(check(browser, url) for url in SITES))
+        results = await asyncio.gather(*(check(browser, url) for url in SITES), return_exceptions=True)
+        for url, result in zip(SITES, results):
+            if isinstance(result, Exception):
+                raise RuntimeError(url) from result
         for width, motion in [(390, 'no-preference'), (320, 'reduce'), (1366, 'no-preference')]:
             await asyncio.gather(*(check_window(browser, url, width, motion) for url in SITES))
         await browser.close()
