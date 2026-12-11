@@ -35,7 +35,9 @@ async def check_stock_controls(owner, browser, url):
     await guest.route('**/ananai_items?*', listed)
     try:
         await owner.get_by_role('button', name='+ Новый товар', exact=True).click()
-        status = owner.get_by_label('Наличие товара', exact=True)
+        await expect(owner.get_by_role('dialog', name='Товар', exact=True)).to_be_visible()
+        status = owner.locator('#de select[data-f="in_stock"]')
+        await expect(status.locator('..')).to_contain_text('Наличие товара')
         await expect(status).to_have_value('true')
         await owner.locator('#de [data-f="name"]').fill('QA модель')
         await status.select_option(label='Нет в наличии')
