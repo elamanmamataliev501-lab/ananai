@@ -9,6 +9,63 @@ from playwright.async_api import async_playwright, expect
 
 SITES = ['https://ananai.vercel.app/', 'https://elamanmamataliev501-lab.github.io/ananai/']
 
+async def check_stock_controls(owner, browser, url):
+    # Two independent storefront sessions share a disposable item. Production orders
+    # and the owner's real inventory are never modified by this browser test.
+    guest_context = await browser.new_context(viewport={'width': 390, 'height': 844})
+    guest = await guest_context.new_page()
+    item = {}
+    async def save(route):
+        body = route.request.post_data_json
+        assert route.request.headers['authorization'] == 'Bearer test-local-only'
+        assert body['expected_version'] == item.get('version')
+        version = item.get('version', 0) + 1
+        item.update(body['item'], version=version)
+        await route.fulfill(json=item)
+    async def listed(route):
+        await route.fulfill(json=[item] if item else [])
+    async def revision(route):
+        await route.fulfill(json=[{'revision': item.get('version', 0)}])
+    listing = '**/rpc/ananai_page'
+    saving = '**/rpc/ananai_save_item'
+    await owner.route(listing, listed)
+    await owner.route(saving, save)
+    await guest.route(listing, listed)
+    await guest.route('**/ananai_revision?*', revision)
+    await guest.route('**/ananai_items?*', listed)
+    try:
+        await owner.get_by_role('button', name='+ Новый товар', exact=True).click()
+        status = owner.get_by_label('Наличие товара', exact=True)
+        await expect(status).to_have_value('true')
+        await owner.locator('#de [data-f="name"]').fill('QA модель')
+        await status.select_option(label='Нет в наличии')
+        await owner.get_by_role('button', name='Сохранить товар').click()
+        await expect(owner.locator('#de')).not_to_be_visible()
+        assert item['in_stock'] is False
+        await guest.goto(url, wait_until='domcontentloaded')
+        card = guest.get_by_role('button', name='QA модель, нет в наличии', exact=True)
+        await expect(card).to_contain_text('Нет в наличии')
+        await card.click()
+        await expect(guest.locator('#dm .stock-out')).to_have_text('Нет в наличии')
+        await expect(guest.get_by_role('button',name='Добавить в заказ')).to_be_disabled()
+        await owner.locator('[data-edit="' + item['id'] + '"]').click()
+        await expect(status).to_have_value('false')
+        await status.select_option(label='В наличии')
+        await owner.get_by_role('button', name='Сохранить товар').click()
+        await expect(owner.locator('#de')).not_to_be_visible()
+        assert item['in_stock'] is True
+        # Leave the guest's open product intact through the normal revision poll.
+        add = guest.locator('#dm [data-add]')
+        await expect(add).to_be_enabled(timeout=35000)
+        await add.click()
+        await expect(guest.locator('#note')).to_contain_text('Добавлено в заказ')
+        print('PASS new item defaults, owner unavailability, customer order block, restock in open guest catalog:',url,flush=True)
+    finally:
+        await guest_context.close()
+        await owner.unroute(listing, listed)
+        await owner.unroute(saving, save)
+
+
 async def check(browser, url):
     ctx = await browser.new_context(viewport={'width': 390, 'height': 844})
     page = await ctx.new_page()
@@ -123,6 +180,7 @@ async def check(browser, url):
     await expect(entry).to_contain_text('Майка Супрем с принтом')
     assert await entry.locator('img').count()==1
     await page.locator('#ordersDialog [data-close]').click()
+    await check_stock_controls(page, browser, url)
     await page.locator('[data-exit]').click()
     print('PASS checkout, retry and owner inbox display',flush=True)
     for product,minimum in [('q0401',6),('q1911',2),('p37',3),('p82504b30-7aba-458a-bb39-d1ddd7e11a0d',4),('p686af346-80ae-42ba-8e9d-108e34aa1110',10),('pmwux3mml',1),('q3010',1),('p36',1),('p13',6)]:
