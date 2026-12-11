@@ -280,6 +280,7 @@ async def check_window(browser, url, width, motion):
             await expect(canvas).to_be_visible()
         await page.get_by_role('link', name='Открыть каталог', exact=True).click()
         await page.wait_for_url('**/#toc')
+        await page.wait_for_function("Math.abs(document.getElementById('toc').getBoundingClientRect().top) < 3")
         contents = page.get_by_role('navigation', name='Содержание')
         link = contents.get_by_role('link').first
         await expect(link).to_be_visible()
@@ -325,9 +326,9 @@ async def check_window(browser, url, width, motion):
 async def main():
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+        await asyncio.gather(*(check(browser, url) for url in SITES))
         for width, motion in [(390, 'no-preference'), (320, 'reduce'), (1366, 'no-preference')]:
             await asyncio.gather(*(check_window(browser, url, width, motion) for url in SITES))
-        await asyncio.gather(*(check(browser, url) for url in SITES))
         await browser.close()
 
 asyncio.run(main())
