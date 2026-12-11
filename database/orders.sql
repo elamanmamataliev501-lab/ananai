@@ -75,6 +75,7 @@ begin
     if not found or product.version::text is distinct from line->>'version' then
       raise exception 'Каталог изменился. Проверьте заказ и подтвердите ещё раз.';
     end if;
+    if not product.in_stock then raise exception 'Товар «%» — нет в наличии.',product.name; end if;
     min_qty := coalesce(private.ananai_pack_qty(product."desc"),private.ananai_pack_qty(product.name),1);
     if qty<min_qty then raise exception 'Минимальный заказ для «%» — % шт.',product.name,min_qty; end if;
     v_size := nullif(line->>'size','');

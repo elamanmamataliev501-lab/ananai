@@ -185,7 +185,7 @@ function cardPhoto(model) {
 }
 function card(m){
 var ad=admin?'<div class="adm"><button data-edit="'+esc(m.id)+'">Изменить</button><button data-del="'+esc(m.id)+'">Удалить</button></div>':"";
-return '<div><button class="pc" data-open="'+esc(m.id)+'" aria-label="'+esc(m.name)+'">'+cardPhoto(m)+'<span class="pm"><span class="pn">'+esc(m.name)+'</span><span class="pa">'+(m.art?esc(m.art):"ОТ "+m.minimum+" ШТ.")+'</span><span class="pp">'+pr(m)+'</span>'+(m.in_stock===false?'<span class="stock-out" style="color:#a52828;font-weight:700">Нет в наличии</span>':'')+'</span></button>'+ad+'</div>'}
+return '<div><button class="pc" data-open="'+esc(m.id)+'" aria-label="'+esc(m.name)+(m.in_stock===false?', нет в наличии':'')+'">'+cardPhoto(m)+'<span class="pm"><span class="pn">'+esc(m.name)+'</span><span class="pa">'+(m.art?esc(m.art):"ОТ "+m.minimum+" ШТ.")+'</span><span class="pp">'+pr(m)+'</span>'+(m.in_stock===false?'<span class="stock-out">Нет в наличии</span>':'')+'</span></button>'+ad+'</div>'}
 
 const photoViewer = $('productPhoto');
 const photoFrame = photoViewer.querySelector('.photo-scroll');
@@ -220,7 +220,7 @@ var col=m.colors.length?'<div class="lbl">Цвет: <b>'+esc(c.name)+'</b></div>
 var sz=m.sizes.length?'<div class="lbl">Размер (рост, см)</div><div class="sz">'+m.sizes.map(function(s,j){return '<button class="chip" data-si="'+j+'" aria-pressed="'+(s===cur.s)+'"><b>'+esc(s)+'</b>'+(AGE[s]?'<small>'+AGE[s]+'</small>':"")+'</button>'}).join("")+'</div>':"";
 const photo = '<img class="big" src="'+esc(img)+'" alt="'+esc(m.name)+'">';
 const photoButton = img === PH ? photo : '<button type="button" class="view-product-photo" data-view-photo aria-label="Увеличить фото: '+esc(m.name)+'">'+photo+'<span>Увеличить фото</span></button>';
-dm.innerHTML='<button class="x" data-close aria-label="Закрыть">×</button><div class="mgrid">'+photoButton+'<div class="mbody"><h3>'+esc(m.name)+'</h3>'+(m.art?'<p class="mut" style="margin:0 0 8px">'+esc(m.art)+'</p>':"")+'<p class="mut">'+esc(m.desc)+'</p><p class="pr2">'+(hp(m)?fmt(m.price)+' <span class="mut" style="font-weight:400;font-size:14px">за штуку</span>':'Цена по запросу')+'</p>'+(m.in_stock===false?'<p class="stock-out" style="color:#a52828;font-weight:700" role="status">Нет в наличии</p><button class="btn alt" disabled>Товар закончился</button>':col+sz+
+dm.innerHTML='<button class="x" data-close aria-label="Закрыть">×</button><div class="mgrid">'+photoButton+'<div class="mbody"><h3>'+esc(m.name)+'</h3>'+(m.art?'<p class="mut" style="margin:0 0 8px">'+esc(m.art)+'</p>':"")+'<p class="mut">'+esc(m.desc)+'</p><p class="pr2">'+(hp(m)?fmt(m.price)+' <span class="mut" style="font-weight:400;font-size:14px">за штуку</span>':'Цена по запросу')+'</p>'+(m.in_stock===false?'<p class="stock-out" role="status">Нет в наличии</p><button class="btn add" disabled>Добавить в заказ</button>':col+sz+
 '<div class="lbl">Количество, шт. (минимум '+m.minimum+')</div><div class="qty"><button data-q="-1" aria-label="Меньше">−</button><input id="qi" type="number" min="'+m.minimum+'" inputmode="numeric" value="'+cur.q+'" aria-label="Количество"><button data-q="1" aria-label="Больше">+</button></div><button class="btn add" data-add>Добавить в заказ</button>')+'<p class="note" id="note" role="status" aria-live="polite"></p></div></div>';
 if(f){var e=dm.querySelector(f);if(e)e.focus()}}
 

@@ -233,7 +233,7 @@ dialog::backdrop{background:rgba(20,35,25,.6)}
 .qty button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--ln);background:#fff;color:var(--ink);font-size:20px;cursor:pointer}
 .qty input{width:76px;text-align:center;height:44px;padding:0}
 .qty.sm button{width:36px;height:36px}
-input,textarea{color:var(--ink);background:#fff;border:1.5px solid var(--ln);border-radius:12px;padding:12px 14px;width:100%}
+#de select,input,textarea{color:var(--ink);background:#fff;border:1.5px solid var(--ln);border-radius:12px;padding:12px 14px;width:100%}
 textarea{min-height:90px;resize:vertical}
 label{display:grid;gap:6px;font-weight:700;font-size:14px;margin-bottom:14px}
 .btn{display:inline-block;border:2px solid var(--g);background:var(--g);color:#fff;border-radius:999px;padding:14px 24px;font-weight:700;cursor:pointer;text-align:center}
@@ -288,6 +288,8 @@ h1{max-width:16em;font-weight:700;letter-spacing:-.035em;font-size:clamp(32px,5.
 .cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 @media(min-width:640px){.cards{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}}
 .cards .pc{border-radius:8px}
+.stock-out { display: block; margin: 6px 0 0; color: #8c3028; font-size: 14px; font-weight: 700; }
+#dm .add:disabled { border-color: #e1e5e1; background: #e1e5e1; color: #505b54; cursor: default; }
 .cards .pc:hover{transform:none}
 .cards .pm{padding:6px 5px 8px}
 .cards .pn{font-size:10.5px}

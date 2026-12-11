@@ -13,6 +13,7 @@ create table public.ananai_items (
   img text not null default '', thumb text not null default '',
   sizes jsonb not null default '[]' check (jsonb_typeof(sizes)='array'),
   colors jsonb not null default '[]' check (jsonb_typeof(colors)='array'),
+  in_stock boolean not null default true,
   version bigint not null default 1
 );
 create index ananai_items_order on public.ananai_items(position,id);
