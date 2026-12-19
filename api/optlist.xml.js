@@ -7,6 +7,18 @@ const MEDIA = BASE + '/storage/v1/object/public/ananai-shop/';
 const PUBLIC_KEY = 'sb_publishable_mBm_AmV5TFt4fCoPS8iQng_vR0TXcEe';
 const SELECT = 'id,cat,name,art,desc,img,sizes,colors,in_stock,position';
 const PAGE = 500;
+// The free account fits 100 products including 43 existing manual listings.
+// Follow the 57 models imported by XLSX by stable source ID, never by sort order.
+// The complete eligible feed stays accessible at /api/optlist.xml?catalog=all.
+const imported = new Set([
+  'p8', 'p10', 'q0611', 'p21', 'p14', 'p13', 'p24', 'p25', 'p28', 'q1320',
+  'q1321', 'q1400', 'q1401', 'q1410', 'q1411', 'p75', 'q1421', 'p76', 'p74', 'p33',
+  'p34', 'p35', 'p38', 'p42', 'q1001', 'q1010', 'p44', 'p51', 'q0621', 'p15',
+  'p17', 'p19', 'p22', 'p0', 'q0401', 'p3', 'p6', 'q0421', 'q0500', 'p77',
+  'p78', 'q1711', 'q1720', 'q1721', 'q1800', 'q1810', 'q1811', 'q1820', 'q1821', 'p53',
+  'p54', 'p58', 'p59', 'p60', 'p26', 'q0820', 'q0821'
+]);
+
 const xml = s => String(s ?? '').toWellFormed().replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/gu,'')
   .replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const clean = s => String(s ?? '').replace(/\s+/g,' ').trim();
@@ -77,7 +89,7 @@ function offer(row) {
     param('Размер',sizes)+param('Цвет',shades)+param('В упаковке',min>1?min+' шт.':'')+
     param('Наличие',row.in_stock?'В наличии':'Нет в наличии')+'</offer>';
 }
-function render(rows) {
+function render(rows, selection=null) {
   const names=new Set(),duplicates=new Set(),ids=new Set(),cats=new Map(),offers=[],held=[];
   for (const r of rows) {
     const key=norm(r.name);
@@ -88,6 +100,7 @@ function render(rows) {
     const key=feedId(r.id);
     if (!r.id||ids.has(key)) throw new Error('Inconsistent snapshot');
     ids.add(key);
+    if (selection && !selection.has(r.id)) continue;
     const reason=hold(r,duplicates);
     if (reason) {held.push([r.id,reason]);continue;}
     const k=catId(r.cat);
@@ -128,7 +141,8 @@ module.exports=async function handler(req,res){
   res.setHeader('X-Robots-Tag','noindex, nofollow');
   if(!['GET','HEAD'].includes(req.method)){res.setHeader('Allow','GET, HEAD');res.statusCode=405;return res.end();}
   try {
-    const {data,count}=render(await fetchRows());
+    const full = new URL(req.url || '/', STORE).searchParams.get('catalog')==='all';
+    const {data,count}=render(await fetchRows(),full ? null : imported);
     res.setHeader('Content-Type','application/xml; charset=utf-8');
     res.setHeader('Cache-Control','public, max-age=0, s-maxage=180, stale-if-error=3600');
     res.setHeader('X-Offer-Count',String(count));
