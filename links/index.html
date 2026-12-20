@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Сайт Ananai — Оптовый каталог и WhatsApp</title>
+  <meta name="description" content="Детская одежда Ananai от рождения до 3 лет. Откройте оптовый каталог или свяжитесь с нами в WhatsApp.">
+  <meta name="theme-color" content="#fcfaf5">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="canonical" href="https://ananai.vercel.app/links/">
+  <link rel="icon" type="image/webp" href="../assets/window-logo.webp">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Ananai">
+  <meta property="og:title" content="Сайт Ananai — Оптовый каталог">
+  <meta property="og:description" content="Одежда для малышей до 3 лет. Каталог и связь с Ananai в WhatsApp.">
+  <meta property="og:url" content="https://ananai.vercel.app/links/">
+  <meta property="og:image" content="https://ananai.vercel.app/assets/contents-booties-rattle.webp">
+  <meta property="og:image:alt" content="Вязаные пинетки и деревянная погремушка">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fcfaf5;
+      --pine: #274e41;
+      --ink: #233f36;
+      --muted: #54675f;
+      --gold: #c29352;
+      --side: clamp(1.125rem, 6vw, 2rem);
+    }
+    * { box-sizing: border-box }
+    html { background: var(--paper); font: 100%/1.35 'Avenir Next', 'Segoe UI', system-ui, sans-serif }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      text-align: center;
+      -webkit-font-smoothing: antialiased;
+    }
+    img, svg { display: block }
+    .profile {
+      width: min(31rem, 100%);
+      overflow: hidden;
+      background: var(--paper);
+      position: relative;
+    }
+    .photo {
+      height: clamp(10.5rem, 30vh, 17rem);
+      height: clamp(10.5rem, 30svh, 17rem);
+      position: relative;
+      background: #efddc3;
+    }
+    .photo img {
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: center 63%;
+    }
+    .seam {
+      position: absolute; width: 100%; height: 3.25rem; bottom: -1px; left: 0;
+    }
+    .details { padding-inline: var(--side) }
+    h1 { margin: 0; position: relative }
+    .wordmark {
+      width: clamp(7.25rem, 17vh, 9.6rem);
+      width: clamp(7.25rem, 17svh, 9.6rem);
+      max-width: 58%; height: auto; margin: 0 auto;
+    }
+    .stars { position: absolute; width: 2.25rem; color: var(--gold) }
+    .left { top: 24%; left: 9% }
+    .right { top: 8%; right: 9%; transform: scaleX(-1) }
+    .tagline { margin: .8rem 0 0; font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em }
+    nav { display: grid; gap: .875rem; margin: clamp(1.45rem, 4vh, 2.1rem) auto 0 }
+    .link {
+      display: grid;
+      grid-template-columns: 3.5rem minmax(0, 1fr) 1.25rem;
+      padding: 1rem 1.125rem;
+      align-items: center;
+      gap: 1rem;
+      min-height: 5.75rem;
+      border: 1px solid transparent;
+      border-radius: 1.375rem;
+      font-size: 1rem;
+      text-align: left;
+      text-decoration: none;
+      color: inherit;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .17s ease, box-shadow .17s ease, background .17s ease;
+    }
+    .shop { color: #fff; background: var(--pine); box-shadow: 0 .5rem 1rem -.5rem #173b3355 }
+    .chat { background: #fff; border-color: #dddcd2; box-shadow: 0 .25rem .8rem -.45rem #60452324 }
+    .disc {
+      display: grid; place-items: center; width: 100%; aspect-ratio: 1; background:#fff; border-radius: 50%;
+    }
+    .disc img { width: 82%; height: auto }
+    .chat .disc { background: #e1f5e9; color: #137d49 }
+    .whatsapp { width: 64%; height: auto }
+    .label { display: block; font-size: 1.25rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.3 }
+    .sub { display: block; margin-top: .17rem; color: #e5eee9; font-weight: 400 }
+    .chat .sub { color: var(--muted); white-space: normal; font-variant-numeric: tabular-nums }
+    .caret { width: 100%; color: #d7e4dc }
+    .chat .caret { color: #687e72 }
+    .link:focus-visible { outline: 3px solid #925922; outline-offset: 4px }
+    @media (hover: hover) {
+      .link:hover { transform: translateY(-2px); box-shadow: 0 .75rem 1.15rem -.6rem #284d413f }
+      .shop:hover { background: #1d4436 }
+      .chat:hover { background: #f7fffa }
+    }
+    .link:active { transform: scale(.978) }
+    .place {
+      display: flex; justify-content: center; align-items: center; gap: .4rem;
+      color: var(--muted); font-size: .9rem;
+      margin: clamp(1.4rem, 4.5vh, 2.2rem) auto 0;
+      padding-bottom: max(1.875rem, env(safe-area-inset-bottom));
+    }
+    .place svg { width: 1.1rem; height: 1.1rem }
+    @media (min-width: 34rem) {
+      body {
+        padding: 1.25rem 1rem;
+        background: linear-gradient(#fbf9efad,#f9f7eeb5), url('../assets/nursery-flight.webp') center top/36rem auto;
+      }
+      .profile { border-radius: 2.25rem; box-shadow: 0 1.6rem 4.5rem -.95rem #384b3f38, 0 0 0 1px #98845816 }
+    }
+    @media (max-width: 33.999rem) {
+      body { align-items: start }
+      .profile { width: 100%; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column }
+      .photo { height: min(67vw, 34vh); height: min(67vw, 34svh); min-height: 8.5rem; flex: 0 0 auto }
+      .details { margin-block: auto; padding-block: 0 max(1rem, env(safe-area-inset-bottom)) }
+      .place { padding: 0; margin-top: clamp(1.5rem, 5svh, 2.75rem) }
+    }
+    @media (max-width: 24rem) {
+      .link { gap: .75rem; grid-template-columns: 3.125rem minmax(0,1fr) 1.1rem; padding: .875rem; min-height: 5.125rem }
+      .label { font-size: 1.15rem }
+      .sub { font-size: .9375rem }
+      .tagline { font-size: 1rem }
+      .left { left: 5% }
+      .right { right: 5% }
+    }
+    @media (max-height: 42rem) {
+      .photo { height: 31vh; height: 31svh }
+      .seam { height: 2rem }
+      .wordmark { width: 6.45rem }
+      .tagline { margin-top: .55rem }
+      nav { margin-top: 1.25rem; gap: .75rem }
+      .place { margin-top: 1.25rem }
+      .link { padding-block: .7rem; min-height: 4.95rem }
+    }
+    @media (max-width: 19rem) {
+      .link { grid-template-columns: 2.35rem minmax(0,1fr); padding-inline: .7rem }
+      .caret { display: none }
+      .stars { display: none }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .link { transition: none }
+      .link:active, .link:hover { transform: none }
+    }
+  </style>
+</head>
+<body>
+  <main class="profile">
+    <div class="photo" aria-hidden="true">
+      <img src="../assets/contents-booties-rattle.webp" width="887" height="638" alt="" fetchpriority="high">
+      <svg class="seam" viewBox="0 0 480 52" preserveAspectRatio="none" fill="none">
+        <path d="M-1 35Q240 -24 481 35V54H-1Z" fill="var(--paper)"/>
+        <path d="M-1 44Q240 -15 481 44" stroke="#cdad7b" stroke-dasharray="4 5" stroke-linecap="round" stroke-width="1.15"/>
+      </svg>
+    </div>
+    <div class="details">
+      <h1>
+        <svg class="stars left" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
+          <g id="stars"><path d="M16 8Q18 23 29 24Q17 25 16 40Q14 25 3 24Q14 22 16 8Z"/><path d="M32 0Q33 8 39 9Q33 10 32 18Q31 10 25 9Q31 8 32 0Z"/><circle cx="36" cy="33" r="2"/></g>
+        </svg>
+        <img class="wordmark" src="../assets/window-logo.webp" width="354" height="210" alt="Ananai">
+        <svg class="stars right" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true"><use href="#stars"/></svg>
+      </h1>
+      <p class="tagline">Одежда для малышей до 3 лет</p>
+      <nav aria-label="Каталог и связь с Ananai">
+        <a class="link shop" href="../">
+          <span class="disc"><img src="../assets/window-logo.webp" alt="" width="354" height="210"></span>
+          <span><span class="label">Сайт Ananai</span><span class="sub">Оптовый каталог</span></span>
+          <svg class="caret" viewBox="0 0 20 24" fill="none" aria-hidden="true">
+            <path id="caret" d="m6.5 4.5 7.5 7.5-7.5 7.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+        <a class="link chat" href="https://wa.me/996501506506" rel="noreferrer">
+          <span class="disc">
+            <svg class="whatsapp" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M16 2.5A13.5 13.5 0 0 0 4.3 22.7L2.4 30l7.4-2A13.5 13.5 0 1 0 16 2.5Zm0 2.2A11.3 11.3 0 1 1 10.1 26l-.4-.2-4.1 1.1 1.1-4.4-.2-.4A11.3 11.3 0 0 1 16 4.7Z"/>
+              <path d="M11.2 9.3c.5 0 .9 0 1.2.7l1.4 3.2c.2.5 0 .9-.5 1.5l-.9 1c-.2.2-.2.5 0 .8 1.1 1.9 2.6 3.2 4.6 4 .4.2.7.1.9-.2l1.4-1.7c.3-.4.6-.4 1-.2l3.2 1.5c.5.2.5.6.4 1.1-.2 1.4-1.6 2.6-3.1 2.8-2.1.3-5.7-1.2-8.3-3.5-2-1.8-4.3-4.7-4.3-7.2 0-1.5.7-2.5 1.5-3.3.4-.4.9-.5 1.5-.5Z"/>
+            </svg>
+          </span>
+          <span><span class="label">WhatsApp</span><span class="sub">+996 501 506 506</span></span>
+          <svg class="caret" viewBox="0 0 20 24" fill="none" aria-hidden="true"><use href="#caret"/></svg>
+        </a>
+      </nav>
+      <p class="place">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5.6-8 12-8 12s-8-6.4-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.75"/></svg>
+        Бишкек, Кыргызстан
+      </p>
+    </div>
+  </main>
+</body>
+</html>
