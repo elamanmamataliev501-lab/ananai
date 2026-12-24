@@ -249,11 +249,22 @@ function deliveryFields(){
  $("pointLabel").hidden=!pickup;$("point").required=pickup;
 }
 $("method").onchange=deliveryFields;deliveryFields();
+function recipientName(){
+ return [$("firstName").value.trim(), $("lastName").value.trim()].filter(Boolean).join(" ");
+}
+function validateRecipient(){
+ const first=$("firstName"), last=$("lastName");
+ first.setCustomValidity(first.value.trim() ? "" : "Укажите имя.");
+ // The order API stores the recipient in a single field, including the space.
+ last.setCustomValidity([...recipientName()].length>first.maxLength ? "Имя и фамилия вместе должны содержать не более 160 символов." : "");
+}
+$("firstName").oninput=$("lastName").oninput=validateRecipient;
 function orderData(){
  if(!cart.length){$("orderNote").textContent="Добавьте товар в заказ.";return}
  if(cart.some(x=>byId(x.id)?.in_stock===false)){$('orderNote').textContent='В заказе есть товар, которого нет в наличии. Обновите заказ.';return}
  if(!$("deliveryForm").reportValidity())return;
- const details=[["Получатель","cn"],["Телефон","phone"],["Город","city"],["Способ получения","method"]];
+ const name=recipientName();
+ const details=[["Телефон","phone"],["Город","city"],["Способ получения","method"]];
  if($("address").required)details.push(["Адрес доставки","address"]);
  if($("point").required)details.push(["Пункт выдачи","point"]);
  if($("cc").value.trim())details.push(["Комментарий","cc"]);
@@ -262,9 +273,9 @@ function orderData(){
   link.hash=new URLSearchParams({model:x.id,color:x.c}).toString();
   return {title:(i+1)+". "+m.name+(m.art?" ("+m.art+")":""),summary:[lineTxt(x),x.q+" шт.",hp(m)?fmt(m.price*x.q):"цена по запросу"].filter(Boolean).join(" · "),image:c?.img||im(m),link:link.href};
  });
- const contact=details.map(([label,id])=>label+": "+$(id).value.trim()).join("\n");
+ const contact=["Получатель: "+name,...details.map(([label,id])=>label+": "+$(id).value.trim())].join("\n");
  const total="Итого: "+tt(tot());
- return {lines,contact,total,message:["Заказ Ananai",...lines.map(l=>l.title+"\n"+l.summary+"\nФото модели: "+l.link),total,contact].join("\n\n")};
+ return {name,lines,contact,total,message:["Заказ Ananai",...lines.map(l=>l.title+"\n"+l.summary+"\nФото модели: "+l.link),total,contact].join("\n\n")};
 }
 
 function photoDocument(o){
@@ -439,6 +450,7 @@ async function receipt(order){
   download(photoDocument({...order,lines}));$('orderNote').textContent='Файл с фотографиями сохранён.';
 }
 async function verifiedOrder(){
+  validateRecipient();
   if(!$('deliveryForm').reportValidity())return;
   const before=JSON.stringify(cart.map(x=>[x.id,x.q,x.s,x.colorName,byId(x.id)?.version]));
   await syncCart();
@@ -507,8 +519,11 @@ $('deliveryForm').onsubmit = async e => {
     }
     const order = await verifiedOrder();
     if (!order) return;
-    const customer = Object.fromEntries(Object.entries({name:'cn', phone:'phone', city:'city', method:'method',
-      address:'address', point:'point', comment:'cc'}).map(([key,id]) => [key,$(id).value.trim()]));
+    const customer = {
+      name: order.name, phone: $('phone').value.trim(), city: $('city').value.trim(),
+      method: $('method').value, address: $('address').value.trim(),
+      point: $('point').value.trim(), comment: $('cc').value.trim()
+    };
     if (customer.method !== 'Курьером') customer.address = '';
     if (customer.method !== 'Пункт выдачи') customer.point = '';
     const lines = cart.map(line => {
